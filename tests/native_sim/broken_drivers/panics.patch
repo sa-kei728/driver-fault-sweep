@@ -1,0 +1,11 @@
+The driver calls k_panic() when the write of the configuration for a one-shot reading fails.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -103,6 +103,7 @@
+ 		ret = config->ops.write(dev, P3T1755_CONFIG_REG, &data->config_reg, 1);
+ 		if (ret != 0) {
+ 			LOG_ERR("One-shot configuration failed: %d", ret);
++			k_panic();
+ 			goto put_and_return;
+ 		}
+ 		/* Maximum one-shot conversion time per specification is 12ms */

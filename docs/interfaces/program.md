@@ -19,27 +19,32 @@ The program also has the options of `native_sim`, which `--help` shows.
 
 ## Output
 
-Each event is one line on the standard output: `@ `, and then a JSON object. Other lines are for people. The lines come in this order: one `prepared`, one `transfer` for each transfer of the operation, one `operated`. With `--list`, there is only one `scenario` for each scenario.
+Each event is one line on the standard output: `@ `, and then a JSON object. Other lines are for people, also those that Zephyr starts with `@ ` and no object. The lines come in this order: one `prepared`, one `transfer` for each transfer of the operation, one `operated`, one `retried` if the operation was done again, one `checked`. After `operated`, no transfer fails any more, and none is reported. With `--list`, there is only one `scenario` for each scenario.
 
 | Event | When |
 |---|---|
 | `prepared` | The driver and the device are ready, just before the operation |
 | `transfer` | A transfer of the operation is over |
 | `operated` | The operation is over |
+| `retried` | The operation returned an error, puts the settings of the device back, and was done again |
+| `checked` | The device has another value than before, and the driver has read it |
 | `scenario` | `--list` was given |
 
 | Field | Events | Type and unit | Meaning |
 |---|---|---|---|
-| `value_micro` | `prepared`, `operated` | whole number, millionths of a degree Celsius | The value that the driver gives to an application |
-| `state` | `prepared`, `operated` | whole number | What the driver has set in the device, read from the emulator. For the P3T1755, the configuration register |
+| `value_micro` | `prepared`, `operated`, `checked` | whole number, millionths of a degree Celsius | The value that the driver gives to an application |
+| `state` | `prepared`, `operated`, `retried` | whole number | What the driver has set in the device, read from the emulator. For the P3T1755, the configuration register |
 | `number` | `transfer` | whole number from 1 | The place of the transfer in the operation |
 | `address` | `transfer` | whole number | The address of the device on the bus |
 | `direction` | `transfer` | `read` or `write` | `read` when any part of the transfer reads |
 | `first_byte` | `transfer` | whole number from 0 to 255, or -1 | The first byte that the driver writes, usually the number of a register. -1 when the transfer does not start with a write |
 | `length` | `transfer` | whole number, bytes | The bytes of the transfer without `first_byte` |
-| `result` | `transfer`, `operated` | whole number | What the driver received for the transfer, or returned for the operation: 0, or a negative error number |
+| `result` | `transfer`, `operated`, `retried`, `checked` | whole number | What the driver received for the transfer, or returned for the operation or the reading: 0, or a negative error number |
+| `duration_ms` | `operated` | whole number, milliseconds | How long the operation took, in the time of the simulation, which has steps of 10 ms. Waiting costs no real time |
 | `name` | `scenario` | text | The name for `--scenario` |
 | `expected_micro` | `scenario` | whole number, millionths of a degree Celsius | The `value_micro` of `operated` when no transfer fails and the driver is right |
+| `restores_state` | `scenario` | `true` or `false` | `true` when the operation puts the settings of the device back, such as a resume. Only then can there be a `retried`, and the last `state` counts |
+| `checked_micro` | `scenario` | whole number, millionths of a degree Celsius | The `value_micro` of `checked` when the driver is right |
 
 A transfer is one request of the driver to the I2C controller, also when it writes the number of a register and then reads.
 

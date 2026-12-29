@@ -16,6 +16,7 @@
 
 #define FIRST_TEMPERATURE  20
 #define SECOND_TEMPERATURE 30
+#define THIRD_TEMPERATURE  40
 
 static int read_temperature(const struct emul *emul)
 {
@@ -77,17 +78,27 @@ static int prepare_resume(const struct emul *emul)
 	return result;
 }
 
+/* Another temperature than before, because a driver that only gives its old value would pass otherwise. */
+static int read_third_temperature(const struct emul *emul)
+{
+	p3t1755_emul_set_temperature(emul, DEGREES(THIRD_TEMPERATURE));
+	return read_temperature(emul);
+}
+
 /* A resume does not read the temperature, so the driver still gives the first one after it. */
 #define READ(_name, _alias)                                                                                            \
 	{                                                                                                              \
 		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .prepare = prepare_read,                         \
 		.operate = read_temperature, .value = temperature, .state = configuration,                             \
-		.expected_micro = MICRO(SECOND_TEMPERATURE),                                                           \
+		.expected_micro = MICRO(SECOND_TEMPERATURE), .restores_state = false,                                  \
+		.check = read_third_temperature, .checked_micro = MICRO(THIRD_TEMPERATURE),                            \
 	}
 #define RESUME(_name, _alias)                                                                                          \
 	{                                                                                                              \
 		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .prepare = prepare_resume, .operate = resume,    \
 		.value = temperature, .state = configuration, .expected_micro = MICRO(FIRST_TEMPERATURE),              \
+		.restores_state = true, .check = read_third_temperature,                                               \
+		.checked_micro = MICRO(THIRD_TEMPERATURE),                                                             \
 	}
 
 const struct scenario scenarios[] = {

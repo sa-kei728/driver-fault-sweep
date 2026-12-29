@@ -19,27 +19,32 @@ Cの部分(`app/`)は、ドライバを動かし、起きたことを報告し�
 
 ## 出力
 
-1つの出来事を、標準出力の1行に書きます。行は `@ ` で始まり、JSONのオブジェクトが続きます。ほかの行は、人が読むためのものです。順番は、`prepared` が1行、対象の操作の転送ごとに `transfer` が1行、`operated` が1行です。`--list` では、シナリオごとに `scenario` が1行出るだけです。
+1つの出来事を、標準出力の1行に書きます。行は `@ ` で始まり、JSONのオブジェクトが続きます。ほかの行は、人が読むためのものです。Zephyrが `@ ` で始め、オブジェクトが続かない行も同じです。順番は、`prepared` が1行、対象の操作の転送ごとに `transfer` が1行、`operated` が1行、操作をやり直したときだけ `retried` が1行、`checked` が1行です。`operated` の後は、どの転送も失敗させず、転送の行も出しません。`--list` では、シナリオごとに `scenario` が1行出るだけです。
 
 | 出来事 | いつ |
 |---|---|
 | `prepared` | ドライバと部品の準備ができた。対象の操作の直前 |
 | `transfer` | 対象の操作の転送が1つ終わった |
 | `operated` | 対象の操作が終わった |
+| `retried` | 部品の設定を戻す操作がエラーを返したので、もう一度行った |
+| `checked` | 部品の値を前と違うものに変え、ドライバで読んだ |
 | `scenario` | `--list` を指定した |
 
 | 項目 | 出来事 | 型と単位 | 意味 |
 |---|---|---|---|
-| `value_micro` | `prepared`、`operated` | 整数。100万分の1℃ | ドライバがアプリケーションに渡す値 |
-| `state` | `prepared`、`operated` | 整数 | ドライバが部品に設定したもの。エミュレータから直接読む。P3T1755では設定レジスタ |
+| `value_micro` | `prepared`、`operated`、`checked` | 整数。100万分の1℃ | ドライバがアプリケーションに渡す値 |
+| `state` | `prepared`、`operated`、`retried` | 整数 | ドライバが部品に設定したもの。エミュレータから直接読む。P3T1755では設定レジスタ |
 | `number` | `transfer` | 1からの整数 | 対象の操作の中で何回目の転送か |
 | `address` | `transfer` | 整数 | バスでの部品のアドレス |
 | `direction` | `transfer` | `read` か `write` | 転送の一部でも読み取りなら `read` |
 | `first_byte` | `transfer` | 0から255の整数、または-1 | ドライバが最初に書き込む1バイト。普通はレジスタの番号。書き込みで始まらない転送では-1 |
 | `length` | `transfer` | 整数。バイト | `first_byte` を除いた、転送のバイト数 |
-| `result` | `transfer`、`operated` | 整数 | 転送ではドライバが受け取った値、操作ではドライバが返した値。0か、負のエラー番号 |
+| `result` | `transfer`、`operated`、`retried`、`checked` | 整数 | 転送ではドライバが受け取った値、操作と読み取りではドライバが返した値。0か、負のエラー番号 |
+| `duration_ms` | `operated` | 整数。ミリ秒 | 対象の操作にかかった、シミュレーター内の時間。10ミリ秒刻み。待っても実際の時間はかからない |
 | `name` | `scenario` | 文字列 | `--scenario` に指定する名前 |
 | `expected_micro` | `scenario` | 整数。100万分の1℃ | どの転送も失敗せず、ドライバが正しいときの、`operated` の `value_micro` |
+| `restores_state` | `scenario` | `true` か `false` | サスペンドからの復帰のように、部品の設定を戻す操作なら `true`。`retried` が出るのも、最後の `state` を比べるのも、`true` のときだけ |
+| `checked_micro` | `scenario` | 整数。100万分の1℃ | ドライバが正しいときの、`checked` の `value_micro` |
 
 転送は、ドライバからI2Cコントローラーへの1回の依頼です。レジスタの番号を書いてから読む場合も、1回と数えます。
 

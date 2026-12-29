@@ -4,7 +4,7 @@
 
 ## Why
 
-A handwritten test misses the transfers that nobody thought of. This feature counts the transfers of each scenario and fails every one of them, one in each run. It says how each run went. Whether the driver did well is the judgement, which builds on this and is not part of it.
+A handwritten test misses the transfers that nobody thought of. This feature counts the transfers of each scenario and fails every one of them, one in each run. It says how each run went. Whether the driver did well is [the judgement](F03-judgement.md), which builds on this and is not part of it.
 
 It fulfils REQ-006 to REQ-013 in `docs/requirements.md`.
 
@@ -18,18 +18,18 @@ It fulfils REQ-006 to REQ-013 in `docs/requirements.md`.
   |---|---|
   | `SWEPT` | Each of its transfers failed in one run |
   | `NOTHING_TO_FAIL` | It has no transfer. It counts no pair, so nobody takes it for a success |
-  | `NOT_READY` | The run without a fault returned an error, gave another temperature than the expected one, or did not come to its end. The sweep leaves its pairs out, because a fault would show nothing, and goes on with the next scenario |
+  | `NOT_READY` | The run without a fault returned an error, gave another temperature than the expected one, also in the reading after the operation, or did not come to its end. The sweep leaves its pairs out, because a fault would show nothing, and goes on with the next scenario |
 
 - A pair ends in one of four ways:
 
   | Outcome | When |
   |---|---|
-  | `FINISHED` | The operation came to its end. It may have returned an error |
+  | `FINISHED` | The program came to its end. The operation may have returned an error |
   | `KILLED` | The program still ran after 5 seconds of real time, and was killed with SIGKILL. An endless loop stops the time of the simulation, so no limit inside the program would work |
   | `CRASHED` | The program ended too early, with a signal or an exit code. The reason names it |
   | `NOT_FAILED` | The operation never came to the transfer. This is a mistake of the test and says nothing about the driver |
 
-- After `KILLED` and `CRASHED`, the record has the transfers that were over by then, and the sweep goes on with the next pair.
+- After `KILLED` and `CRASHED`, the record has what was over by then, and the sweep goes on with the next pair.
 
 ## Parts
 
