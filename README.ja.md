@@ -51,6 +51,7 @@ python3 -m unittest discover -s tests
 - [仕様: 転送を1つずつ順に失敗させる](docs/ja/specs/F02-sweep.md)
 - [仕様: ドライバを判定する](docs/ja/specs/F03-judgement.md)
 - [仕様: 結果を示す](docs/ja/specs/F04-report.md)
+- [仕様: 対象部品を一覧にする](docs/ja/specs/F05-devices.md)
 - [仕様: 1つのコマンドで動かす](docs/ja/specs/F06-one-command.md)
 - [コマンドのインターフェイス](docs/ja/interfaces/command.md)
 - [native_simで動くプログラムのインターフェイス](docs/ja/interfaces/program.md)
