@@ -7,7 +7,7 @@ from driver_fault_sweep.judgement import LONGER_MS, Item, Verdict, judge_pair
 from driver_fault_sweep.program import Checked, Operated, Retried, Run, Scenario, Snapshot
 from driver_fault_sweep.sweep import Outcome, Pair
 
-SCENARIO = Scenario("made up", expected_micro=2, restores_state=True, checked_micro=3)
+SCENARIO = Scenario("made up", "no device", expected_micro=2, restores_state=True, checked_micro=3)
 BASELINE = Run(operated=Operated(0, 10, Snapshot(2, 7)), checked=Checked(0, 3))
 GOOD = Run(operated=Operated(-1, 10, Snapshot(1, 0)), retried=Retried(0, 7), checked=Checked(0, 3))
 PASSED, FAILED, NOT_JUDGED = Verdict.PASSED, Verdict.FAILED, Verdict.NOT_JUDGED

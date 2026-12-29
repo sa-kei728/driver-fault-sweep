@@ -1,0 +1,31 @@
+# F04: Show the Results
+
+[日本語](../ja/specs/F04-report.md)
+
+## Why
+
+Whoever writes a driver has to see at once which transfer it handles wrongly, and has to be able to try just that one again. A CI has to know whether the driver or the test has a problem. This feature shows the results of [the judgement](F03-judgement.md) for both.
+
+It fulfils REQ-026 to REQ-030 in `docs/requirements.md`.
+
+## Behavior
+
+[The interface of the command](../interfaces/command.md) describes the options, the table, the JSON file, and the exit codes. In addition:
+
+- The table comes before the JSON file is written, so a problem with the file does not hide the results.
+- What could not be tested counts more than what failed. Otherwise a CI would blame the driver for a problem of the test, or miss that a part was never tried.
+- When no pair was tried at all, the exit code is 2 and not 0, because nothing was shown to work.
+- An error in the tool itself also ends with 2. Python alone would end with 1, which means that the driver failed.
+- The program reports the board, the version of Zephyr, and the device of each scenario, from its own build. So the results cannot name other conditions than those that were tested.
+
+## Parts
+
+| Part | Knows about the device |
+|---|---|
+| `driver_fault_sweep/report.py`: the table, the JSON, and the exit code | No |
+| `driver_fault_sweep/__main__.py`: the options, and the order of the steps | No |
+| `app/src/main.c`: reports what it was built for with `--list` | No |
+
+## Acceptance
+
+F04-1 to F04-5 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_command.py` and `tests/test_report.py`, and [the development environment](../development.md) says how to run them.

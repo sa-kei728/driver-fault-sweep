@@ -19,7 +19,7 @@ The program also has the options of `native_sim`, which `--help` shows.
 
 ## Output
 
-Each event is one line on the standard output: `@ `, and then a JSON object. Other lines are for people, also those that Zephyr starts with `@ ` and no object. The lines come in this order: one `prepared`, one `transfer` for each transfer of the operation, one `operated`, one `retried` if the operation was done again, one `checked`. After `operated`, no transfer fails any more, and none is reported. With `--list`, there is only one `scenario` for each scenario.
+Each event is one line on the standard output: `@ `, and then a JSON object. Other lines are for people, also those that Zephyr starts with `@ ` and no object. The lines come in this order: one `prepared`, one `transfer` for each transfer of the operation, one `operated`, one `retried` if the operation was done again, one `checked`. After `operated`, no transfer fails any more, and none is reported. With `--list`, there is only one `built`, and then one `scenario` for each scenario.
 
 | Event | When |
 |---|---|
@@ -28,7 +28,8 @@ Each event is one line on the standard output: `@ `, and then a JSON object. Oth
 | `operated` | The operation is over |
 | `retried` | The operation returned an error, puts the settings of the device back, and was done again |
 | `checked` | The device has another value than before, and the driver has read it |
-| `scenario` | `--list` was given |
+| `built` | `--list` was given. What the program was built for |
+| `scenario` | `--list` was given. A scenario that the program can run |
 
 | Field | Events | Type and unit | Meaning |
 |---|---|---|---|
@@ -41,7 +42,10 @@ Each event is one line on the standard output: `@ `, and then a JSON object. Oth
 | `length` | `transfer` | whole number, bytes | The bytes of the transfer without `first_byte` |
 | `result` | `transfer`, `operated`, `retried`, `checked` | whole number | What the driver received for the transfer, or returned for the operation or the reading: 0, or a negative error number |
 | `duration_ms` | `operated` | whole number, milliseconds | How long the operation took, in the time of the simulation, which has steps of 10 ms. Waiting costs no real time |
+| `zephyr` | `built` | text | The version of Zephyr, such as `4.5.1` |
+| `board` | `built` | text | The board, such as `native_sim/native/64` |
 | `name` | `scenario` | text | The name for `--scenario` |
+| `device` | `scenario` | text | The name of the device that the scenario uses, from the devicetree |
 | `expected_micro` | `scenario` | whole number, millionths of a degree Celsius | The `value_micro` of `operated` when no transfer fails and the driver is right |
 | `restores_state` | `scenario` | `true` or `false` | `true` when the operation puts the settings of the device back, such as a resume. Only then can there be a `retried`, and the last `state` counts |
 | `checked_micro` | `scenario` | whole number, millionths of a degree Celsius | The `value_micro` of `checked` when the driver is right |

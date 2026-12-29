@@ -6,6 +6,7 @@
 #include <zephyr/arch/posix/posix_trace.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/version.h>
 
 #include "cmdline.h"
 #include "i2c_fault.h"
@@ -63,10 +64,13 @@ static void stop_for_usage(const char *problem)
 
 static void list_scenarios(void)
 {
+	printk("@ {\"event\":\"built\",\"zephyr\":\"%s\",\"board\":\"%s\"}\n", KERNEL_VERSION_STRING,
+	       CONFIG_BOARD_TARGET);
 	for (size_t i = 0; i < scenario_count; i++) {
-		printk("@ {\"event\":\"scenario\",\"name\":\"%s\",\"expected_micro\":%lld,\"restores_state\":%s,"
-		       "\"checked_micro\":%lld}\n",
-		       scenarios[i].name, scenarios[i].expected_micro, scenarios[i].restores_state ? "true" : "false",
+		printk("@ {\"event\":\"scenario\",\"name\":\"%s\",\"device\":\"%s\",\"expected_micro\":%lld,"
+		       "\"restores_state\":%s,\"checked_micro\":%lld}\n",
+		       scenarios[i].name, scenarios[i].emul->dev->name, scenarios[i].expected_micro,
+		       scenarios[i].restores_state ? "true" : "false",
 		       scenarios[i].checked_micro);
 	}
 }

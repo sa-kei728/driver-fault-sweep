@@ -87,19 +87,21 @@ def problem(baseline: Run, scenario: Scenario) -> str:
     return ""
 
 
-def sweep_scenario(program: Path, scenario: Scenario) -> Result:
+def sweep_scenario(program: Path, scenario: Scenario, number: int | None = None) -> Result:
+    """Fails each transfer in turn, or only the one with this number."""
     try:
         baseline = run(program, scenario.name)
     except Unfinished as stop:
         return Result(scenario.name, Status.NOT_READY, None, reason=str(stop))
     if reason := problem(baseline, scenario):
         return Result(scenario.name, Status.NOT_READY, baseline, reason=reason)
-    if not baseline.transfers:
+    # Whoever asks for one transfer has to learn that it never came, so this is not for them.
+    if number is None and not baseline.transfers:
         return Result(scenario.name, Status.NOTHING_TO_FAIL, baseline)
-    numbers = range(1, len(baseline.transfers) + 1)
+    numbers = range(1, len(baseline.transfers) + 1) if number is None else [number]
     pairs = tuple(try_pair(program, scenario.name, number) for number in numbers)
     return Result(scenario.name, Status.SWEPT, baseline, pairs)
 
 
-def sweep(program: Path, scenarios: Iterable[Scenario]) -> tuple[Result, ...]:
-    return tuple(sweep_scenario(program, scenario) for scenario in scenarios)
+def sweep(program: Path, scenarios: Iterable[Scenario], number: int | None = None) -> tuple[Result, ...]:
+    return tuple(sweep_scenario(program, scenario, number) for scenario in scenarios)
