@@ -14,5 +14,5 @@ max-complexity = 10
 
 [tool.mypy]
 # The tests are not exempt.
-files = ["scripts", "tests"]
+files = ["driver_fault_sweep", "scripts", "tests"]
 strict = true

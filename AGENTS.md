@@ -4,7 +4,7 @@
 
 ## Project
 
-driver-fault-sweep fails the bus transfers of a Zephyr device driver one at a time, and judges how the driver reports the error and recovers. It runs without a board, on `native_sim` of Zephyr v4.5.1. The first version (v0.1) covers the unmodified P3T1755 driver on I2C. The tool does not exist yet: start from `docs/requirements.md`.
+driver-fault-sweep fails the bus transfers of a Zephyr device driver one at a time, and judges how the driver reports the error and recovers. It runs without a board, on `native_sim` of Zephyr v4.5.1. The first version (v0.1) covers the unmodified P3T1755 driver on I2C. The tool is not complete: it can fail one transfer and record them all, and the sweep and the judgement come next. Start from `docs/requirements.md`.
 
 Keep everything here fit for a public repository, also in commits, issues, and pull requests: no personal data, no information about an employer, no names of private projects, and no links that only the owner can open.
 
@@ -17,6 +17,7 @@ Keep everything here fit for a public repository, also in commits, issues, and p
 - Test the scripts: `python3 -m unittest discover -s tests`
 - Check the Python code: `ruff check`, `ruff format --check`, and `mypy`. Install them once before, as `docs/development.md` says.
 - On Ubuntu 24.04, run the handwritten tests of Zephyr: `python3 scripts/zephyr.py handwritten-tests`. Prepare Zephyr once before, as `docs/development.md` says.
+- On Ubuntu 24.04, test the tool with the driver: `python3 scripts/zephyr.py tool-tests`. It needs the same Zephyr.
 
 ## Working rules
 
