@@ -282,7 +282,7 @@ No file holds these settings, so this table does. Update it when you change one.
 
 Some of them need a public repository or a paid plan. Write down which ones the project does without.
 
-**State on December 29, 2026:** the settings of the table are not made yet. The three rulesets are not available for a private repository on the free plan. Until they are, only this rule, and not GitHub, keeps direct pushes away from `main`. When the repository becomes public, make the rulesets first.
+**State on December 29, 2026:** the settings of the table are not made yet. Until the rulesets exist, only this rule, and not GitHub, keeps direct pushes away from `main`. Make them before the first merge. On the free plan, they work only while the repository is public.
 
 ## 9. Change a rule
 

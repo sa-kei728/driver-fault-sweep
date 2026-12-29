@@ -44,4 +44,4 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 
 ## License
 
-Not decided yet. Until then, the project is not licensed for reuse.
+[Apache License 2.0](LICENSE)

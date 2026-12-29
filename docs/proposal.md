@@ -193,7 +193,7 @@ EmbedGymが示すように、部品モデルのコードはAIで量産できま�
 2. **fault-inspector-for-zephyr:** Runtime Inspectorと並べやすいが、Linuxには広げにくい。
 3. **nth-nack:** 短くて覚えやすいが、NACK以外の失敗が伝わらない。
 
-同じ名前のリポジトリがあるかは、検索がエラーになり確認できていません。ライセンスは、ZephyrやRuntime Inspectorと同じApache-2.0を推します。
+同じ名前のリポジトリがあるかは、検索がエラーになり確認できていません。ライセンスは、ZephyrやRuntime Inspectorと同じApache-2.0に決めました(2026年12月29日)。
 
 ## 最初のIssue
 

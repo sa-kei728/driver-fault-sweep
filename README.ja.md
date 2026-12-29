@@ -44,4 +44,4 @@ python3 scripts/check_docs.py
 
 ## ライセンス
 
-まだ決めていません。決めるまでは、再利用を許諾していません。
+[Apache License 2.0](LICENSE)
