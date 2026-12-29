@@ -4,27 +4,29 @@
 
 The part in C (`app/`) runs a driver and reports what happened. The part in Python (`driver_fault_sweep/program.py`) builds it, runs it, and reads the report. This document is the agreement between the two. The program does not judge anything.
 
-One start runs one scenario. `docs/requirements.md` lists the scenarios.
+One start runs one scenario, or lists them. `docs/requirements.md` describes the scenarios.
 
 ## Options
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `--scenario=<name>` | text | none, must be given | The scenario to run: `SC-2` or `SC-4`. The others are not built yet |
+| `--scenario=<name>` | text | none, must be given without `--list` | The scenario to run: one of the names that `--list` gives |
 | `--fail=<number>` | whole number, 1 or more | no transfer fails | Fails this transfer of the operation with -EIO, counted from 1. A number above the count of transfers fails none |
 | `--detached` | switch | off | Leaves the driver and the emulator alone: no transfer is recorded, and none can fail. Not together with `--fail` |
+| `--list` | switch | off | Lists the scenarios and runs none. The other options have no effect |
 
 The program also has the options of `native_sim`, which `--help` shows.
 
 ## Output
 
-Each event is one line on the standard output: `@ `, and then a JSON object. Other lines are for people. The lines come in this order: one `prepared`, one `transfer` for each transfer of the operation, one `operated`.
+Each event is one line on the standard output: `@ `, and then a JSON object. Other lines are for people. The lines come in this order: one `prepared`, one `transfer` for each transfer of the operation, one `operated`. With `--list`, there is only one `scenario` for each scenario.
 
 | Event | When |
 |---|---|
 | `prepared` | The driver and the device are ready, just before the operation |
 | `transfer` | A transfer of the operation is over |
 | `operated` | The operation is over |
+| `scenario` | `--list` was given |
 
 | Field | Events | Type and unit | Meaning |
 |---|---|---|---|
@@ -36,6 +38,8 @@ Each event is one line on the standard output: `@ `, and then a JSON object. Oth
 | `first_byte` | `transfer` | whole number from 0 to 255, or -1 | The first byte that the driver writes, usually the number of a register. -1 when the transfer does not start with a write |
 | `length` | `transfer` | whole number, bytes | The bytes of the transfer without `first_byte` |
 | `result` | `transfer`, `operated` | whole number | What the driver received for the transfer, or returned for the operation: 0, or a negative error number |
+| `name` | `scenario` | text | The name for `--scenario` |
+| `expected_micro` | `scenario` | whole number, millionths of a degree Celsius | The `value_micro` of `operated` when no transfer fails and the driver is right |
 
 A transfer is one request of the driver to the I2C controller, also when it writes the number of a register and then reads.
 
@@ -43,8 +47,8 @@ A transfer is one request of the driver to the I2C controller, also when it writ
 
 | Code | Meaning |
 |---|---|
-| 0 | The scenario ran to its end. The operation itself may have returned an error |
+| 0 | The scenario ran to its end, or the list is complete. The operation itself may have returned an error |
 | 1 | The program could not run the scenario: the preparation failed, the driver gave no value, the emulator returned -ENOSYS, or `native_sim` does not know an option |
 | 2 | An option is missing or wrong |
 
-With every other code, the program crashed. A message says why the program stopped. With each code other than 0, the report is not valid.
+With every other code, the program crashed. A message says why the program stopped. With each code other than 0, and when somebody kills the program, the report is not whole. Its `transfer` lines are still right: each is written before the driver gets the result of the transfer. The last line may lack its end, and does not count then.

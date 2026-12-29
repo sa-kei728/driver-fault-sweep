@@ -11,7 +11,7 @@ You need Ubuntu 24.04 and about 2 GB of free space.
 1. Install the packages. Only this step needs administrator rights.
 
    ```sh
-   sudo apt-get install git cmake ninja-build gcc device-tree-compiler python3-venv
+   sudo apt-get install git cmake ninja-build gcc device-tree-compiler patch python3-venv
    ```
 
 2. Prepare Zephyr v4.5.1. This creates the folder `driver-fault-sweep-zephyr` in your home folder, with Zephyr, `west`, and the Python packages. Outside that folder, only caches in your home folder change, such as the one of `pip`. The command stops when the folder exists.
@@ -40,7 +40,7 @@ The builds go to `build/`. For another place, add `--output <folder>`. The comma
 python3 scripts/zephyr.py tool-tests
 ```
 
-This builds the program in `app/` with the unmodified driver of Zephyr, runs it, and checks the acceptance criteria. The tests are in `tests/native_sim/`. `--workspace` and `--output` work as above.
+This builds the program in `app/` with the unmodified driver of Zephyr, and with the broken ones from `tests/native_sim/broken_drivers/`, runs it, and checks the acceptance criteria. The tests are in `tests/native_sim/`. `--workspace` and `--output` work as above.
 
 GitHub Actions runs the setup and both kinds of tests (`.github/workflows/zephyr.yml`).
 

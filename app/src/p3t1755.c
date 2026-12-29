@@ -17,72 +17,83 @@
 #define FIRST_TEMPERATURE  20
 #define SECOND_TEMPERATURE 30
 
-static const struct device *const oneshot = DEVICE_DT_GET(DT_ALIAS(p3t1755_oneshot));
-static const struct emul *const oneshot_emul = EMUL_DT_GET(DT_ALIAS(p3t1755_oneshot));
-
-static int oneshot_read(void)
+static int read_temperature(const struct emul *emul)
 {
-	return sensor_sample_fetch(oneshot);
+	return sensor_sample_fetch(emul->dev);
 }
 
-static int oneshot_resume(void)
+static int resume(const struct emul *emul)
 {
-	return pm_device_action_run(oneshot, PM_DEVICE_ACTION_RESUME);
+	return pm_device_action_run(emul->dev, PM_DEVICE_ACTION_RESUME);
 }
 
-static int oneshot_value(int64_t *micro)
+static int temperature(const struct emul *emul, int64_t *micro)
 {
 	struct sensor_value value;
-	int result = sensor_channel_get(oneshot, SENSOR_CHAN_AMBIENT_TEMP, &value);
+	int result = sensor_channel_get(emul->dev, SENSOR_CHAN_AMBIENT_TEMP, &value);
 
 	*micro = sensor_value_to_micro(&value);
 	return result;
 }
 
-static uint32_t oneshot_state(void)
+static uint32_t configuration(const struct emul *emul)
 {
-	return p3t1755_emul_get_config(oneshot_emul);
+	return p3t1755_emul_get_config(emul);
 }
 
 /* Reads once, so that an old value differs from the one that the operation should read. */
-static int prepare_read(void)
+static int prepare_read(const struct emul *emul)
 {
 	int64_t micro;
 	int result;
 
-	if (!device_is_ready(oneshot)) {
+	if (!device_is_ready(emul->dev)) {
 		return -ENODEV;
 	}
-	p3t1755_emul_set_temperature(oneshot_emul, DEGREES(FIRST_TEMPERATURE));
-	result = oneshot_read();
+	p3t1755_emul_set_temperature(emul, DEGREES(FIRST_TEMPERATURE));
+	result = read_temperature(emul);
 	if (result == 0) {
-		result = oneshot_value(&micro);
+		result = temperature(emul, &micro);
 	}
 	if (result == 0 && micro != MICRO(FIRST_TEMPERATURE)) {
 		result = -EBADMSG;
 	}
-	p3t1755_emul_set_temperature(oneshot_emul, DEGREES(SECOND_TEMPERATURE));
+	p3t1755_emul_set_temperature(emul, DEGREES(SECOND_TEMPERATURE));
 	return result;
 }
 
-static int prepare_resume(void)
+static int prepare_resume(const struct emul *emul)
 {
-	int result = prepare_read();
+	int result = prepare_read(emul);
 
 	if (result == 0) {
-		result = pm_device_action_run(oneshot, PM_DEVICE_ACTION_SUSPEND);
+		result = pm_device_action_run(emul->dev, PM_DEVICE_ACTION_SUSPEND);
 	}
 	/*
 	 * As if the device had lost its power. Otherwise the configuration already has the value that the
 	 * driver writes, and nobody could see whether the write arrived.
 	 */
-	p3t1755_emul_set_config(oneshot_emul, 0);
+	p3t1755_emul_set_config(emul, 0);
 	return result;
 }
 
+/* A resume does not read the temperature, so the driver still gives the first one after it. */
+#define READ(_name, _alias)                                                                                            \
+	{                                                                                                              \
+		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .prepare = prepare_read,                         \
+		.operate = read_temperature, .value = temperature, .state = configuration,                             \
+		.expected_micro = MICRO(SECOND_TEMPERATURE),                                                           \
+	}
+#define RESUME(_name, _alias)                                                                                          \
+	{                                                                                                              \
+		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .prepare = prepare_resume, .operate = resume,    \
+		.value = temperature, .state = configuration, .expected_micro = MICRO(FIRST_TEMPERATURE),              \
+	}
+
 const struct scenario scenarios[] = {
-	{"SC-2", EMUL_DT_GET(DT_ALIAS(p3t1755_oneshot)), prepare_read, oneshot_read, oneshot_value, oneshot_state},
-	{"SC-4", EMUL_DT_GET(DT_ALIAS(p3t1755_oneshot)), prepare_resume, oneshot_resume, oneshot_value,
-	 oneshot_state},
+	READ("SC-1", p3t1755),
+	READ("SC-2", p3t1755_oneshot),
+	RESUME("SC-3", p3t1755),
+	RESUME("SC-4", p3t1755_oneshot),
 };
 const size_t scenario_count = ARRAY_SIZE(scenarios);
