@@ -269,7 +269,7 @@ A website of the project is for the people who use the product. Internal documen
 
 - Versions look like `v1.2.3`. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working. Write here what has to be true before 1.0.
 - A person agrees before a version is tagged, and again before it is published.
-- Publish every version as a normal release, and never as a pre-release, also before 1.0 and when only the middle number rises. GitHub leaves a pre-release out when it shows the latest version.
+- Publish every version as a normal release, and not as a pre-release, also before 1.0. People are meant to use these versions too, and GitHub never shows a pre-release as the latest version.
 - Never move or delete the tag of a release. If something fails after the tag, correct it and use the next version. One name must not stand for two contents.
 - Write the notes of a release in English and in Japanese, and put both into the text of the release, English first. The page of the releases on GitHub cannot switch the language. When a script adds a list of changes, one list is enough for both.
 - When a release has a serious problem, do not delete it. Write the problem, the versions that have it, and what to do instead at the top of its notes, in both languages. Publish a corrected version, and link to it. If it is a vulnerability, publish the corrected version first.
@@ -366,10 +366,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `fb5871bda1ffa6688b49e3e00c110f42c25cc8a20fcd23417566966cf21d7422`
+Taken in up to this commit of the template: `1145d84a88032aa44866a625e0f1d59d02f80956e724f782329d981b7b5fe12c`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/fb5871bda1ffa6688b49e3e00c110f42c25cc8a20fcd23417566966cf21d7422...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/1145d84a88032aa44866a625e0f1d59d02f80956e724f782329d981b7b5fe12c...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
