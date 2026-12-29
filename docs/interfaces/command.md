@@ -16,7 +16,6 @@ It fails each transfer of the driver in turn, shows a table, and ends with an ex
 | `--scenario` | text | all scenarios | Tries only this scenario |
 | `--fail` | whole number, 1 or more | each transfer in turn | Fails only this transfer. Needs `--scenario` |
 | `--json` | path | no file | Writes the results and the records of all runs to this file, and replaces it if it exists |
-
 | `--exemptions` | path | no exemptions | Reads [the failures that are on purpose](#exemptions) from this file |
 
 With `--scenario` and `--fail`, the run without a fault is still done first, because the judgement compares with it.
