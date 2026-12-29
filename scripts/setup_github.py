@@ -22,7 +22,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -52,7 +52,7 @@ class GitHubError(Exception):
 class Request:
     method: str
     path: str
-    body: Optional[dict[str, Any]] = None
+    body: dict[str, Any] | None = None
 
 
 @dataclass
@@ -62,7 +62,7 @@ class Item:
     name: str
     state: str
     detail: str = ""
-    request: Optional[Request] = None
+    request: Request | None = None
 
 
 @dataclass
@@ -75,7 +75,7 @@ class Repository:
         return bool(self.data["private"])
 
 
-def github(method: str, path: str, body: Optional[dict[str, Any]] = None) -> Any:
+def github(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
     command = ["gh", "api", "--method", method, path]
     if body is not None:
         command += ["--input", "-"]

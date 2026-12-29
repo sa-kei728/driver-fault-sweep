@@ -36,6 +36,25 @@ python3 scripts/zephyr.py handwritten-tests
 
 GitHub Actionsも、同じ2つのコマンドを動かします(`.github/workflows/zephyr.yml`)。
 
+## Pythonのコードを検査する
+
+Ruffは書き方と関数の複雑さを、mypyは型を検査します。設定は `pyproject.toml`、バージョンは `requirements-dev.txt` にあります。最初に1回だけ、リポジトリの `.venv` フォルダに入れます。
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+```
+
+次に、リポジトリの一番上のフォルダで動かします。GitHub Actionsも、同じ3つのコマンドを動かします(`.github/workflows/docs.yml`)。
+
+```sh
+.venv/bin/ruff check
+.venv/bin/ruff format --check
+.venv/bin/mypy
+```
+
+`.venv/bin/ruff format` は、書式を直します。
+
 ## Twisterを呼ぶだけにしない理由
 
 Twisterは、Zephyrのテストを動かす道具です。Zephyr v4.5.1では、スクリプトが付ける指定がないと、次の2つが起きます。

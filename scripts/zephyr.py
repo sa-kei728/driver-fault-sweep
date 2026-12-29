@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 ZEPHYR_URL = "https://github.com/zephyrproject-rtos/zephyr"
 ZEPHYR_VERSION = "v4.5.1"
@@ -54,7 +55,7 @@ def setup(workspace: Path) -> int:
     return 0
 
 
-def judge(report: dict) -> list[str]:
+def judge(report: dict[str, Any]) -> list[str]:
     """What is wrong with a report of Twister, which also calls a run without any test a success."""
     version = report["environment"]["zephyr_version"]
     problems = [] if version == ZEPHYR_VERSION else [f"Zephyr is {version}, but has to be {ZEPHYR_VERSION}"]
@@ -80,7 +81,8 @@ def handwritten_tests(workspace: Path, output: Path) -> int:
     twister = [str(workspace / ".venv/bin/python"), "-m", "west", "twister", "--testsuite-root", str(zephyr / TEST)]
     options = ["--platform", BOARD, "--force-platform", "--extra-args", f"EXTRA_DTC_OVERLAY_FILE={OVERLAY}"]
     place = ["--outdir", str(folder), "--clobber-output", "--inline-logs"]
-    code = subprocess.run([*twister, *options, *place], cwd=workspace, env=environment(workspace)).returncode
+    command = [*twister, *options, *place]
+    code = subprocess.run(command, cwd=workspace, env=environment(workspace), check=False).returncode
     problems = [f"Twister ended with the exit code {code}"] if code else []
     problems += judge(json.loads(report.read_text(encoding="utf-8"))) if report.exists() else ["there is no report"]
     status = ["git", "-C", str(zephyr), "status", "--porcelain"]
