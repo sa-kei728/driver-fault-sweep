@@ -16,3 +16,9 @@ Desktop.ini
 # Logs and temporary files
 *.log
 tmp/
+
+# Zephyr builds and Python
+build/
+twister-out*/
+__pycache__/
+.venv/

@@ -282,6 +282,8 @@ No file holds these settings, so this table does. Update it when you change one.
 
 Some of them need a public repository or a paid plan. Write down which ones the project does without.
 
+**State on December 29, 2026:** the settings of the table are not made yet. Until the rulesets exist, only this rule, and not GitHub, keeps direct pushes away from `main`. Make them before the first merge. On the free plan, they work only while the repository is public.
+
 ## 9. Change a rule
 
 Rules are in the repository and not in a wiki. A pull request shows each change, the history keeps the reason, agents read them before they work, and a new repository gets them from the template.
@@ -300,10 +302,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `COMMIT`
+Taken in up to this commit of the template: `d8e48c168a99eb347caee9bb8b71d98433fbcc6a4d1e89ca760817ebd0614a19`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/COMMIT...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/d8e48c168a99eb347caee9bb8b71d98433fbcc6a4d1e89ca760817ebd0614a19...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
