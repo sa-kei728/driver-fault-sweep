@@ -1,0 +1,50 @@
+# Interface: the Program on native_sim
+
+[日本語](../ja/interfaces/program.md)
+
+The part in C (`app/`) runs a driver and reports what happened. The part in Python (`driver_fault_sweep/program.py`) builds it, runs it, and reads the report. This document is the agreement between the two. The program does not judge anything.
+
+One start runs one scenario. `docs/requirements.md` lists the scenarios.
+
+## Options
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `--scenario=<name>` | text | none, must be given | The scenario to run: `SC-2` or `SC-4`. The others are not built yet |
+| `--fail=<number>` | whole number, 1 or more | no transfer fails | Fails this transfer of the operation with -EIO, counted from 1. A number above the count of transfers fails none |
+| `--detached` | switch | off | Leaves the driver and the emulator alone: no transfer is recorded, and none can fail. Not together with `--fail` |
+
+The program also has the options of `native_sim`, which `--help` shows.
+
+## Output
+
+Each event is one line on the standard output: `@ `, and then a JSON object. Other lines are for people. The lines come in this order: one `prepared`, one `transfer` for each transfer of the operation, one `operated`.
+
+| Event | When |
+|---|---|
+| `prepared` | The driver and the device are ready, just before the operation |
+| `transfer` | A transfer of the operation is over |
+| `operated` | The operation is over |
+
+| Field | Events | Type and unit | Meaning |
+|---|---|---|---|
+| `value_micro` | `prepared`, `operated` | whole number, millionths of a degree Celsius | The value that the driver gives to an application |
+| `state` | `prepared`, `operated` | whole number | What the driver has set in the device, read from the emulator. For the P3T1755, the configuration register |
+| `number` | `transfer` | whole number from 1 | The place of the transfer in the operation |
+| `address` | `transfer` | whole number | The address of the device on the bus |
+| `direction` | `transfer` | `read` or `write` | `read` when any part of the transfer reads |
+| `first_byte` | `transfer` | whole number from 0 to 255, or -1 | The first byte that the driver writes, usually the number of a register. -1 when the transfer does not start with a write |
+| `length` | `transfer` | whole number, bytes | The bytes of the transfer without `first_byte` |
+| `result` | `transfer`, `operated` | whole number | What the driver received for the transfer, or returned for the operation: 0, or a negative error number |
+
+A transfer is one request of the driver to the I2C controller, also when it writes the number of a register and then reads.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The scenario ran to its end. The operation itself may have returned an error |
+| 1 | The program could not run the scenario: the preparation failed, the driver gave no value, the emulator returned -ENOSYS, or `native_sim` does not know an option |
+| 2 | An option is missing or wrong |
+
+With every other code, the program crashed. A message says why the program stopped. With each code other than 0, the report is not valid.

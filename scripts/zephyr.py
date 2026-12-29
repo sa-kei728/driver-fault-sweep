@@ -1,9 +1,10 @@
-"""Prepares Zephyr, and runs its handwritten tests of the P3T1755 driver on native_sim.
+"""Prepares Zephyr, and runs on native_sim its handwritten tests of the P3T1755 driver, and the tests of this tool.
 
 Run it on Ubuntu 24.04, in any folder:
   python3 scripts/zephyr.py setup              # once, into a new folder
   python3 scripts/zephyr.py handwritten-tests
-Neither needs administrator rights. docs/development.md lists the packages that have to be there first.
+  python3 scripts/zephyr.py tool-tests
+None of them needs administrator rights. docs/development.md lists the packages that have to be there first.
 """
 
 import argparse
@@ -24,7 +25,8 @@ TEST = "tests/drivers/sensor/p3t1755"
 OVERLAY = "boards/native_sim.overlay"
 TEST_CASES = 11
 WORKSPACE = Path.home() / "driver-fault-sweep-zephyr"
-OUTPUT = Path(__file__).resolve().parent.parent / "build"
+ROOT = Path(__file__).resolve().parent.parent
+OUTPUT = ROOT / "build"
 
 
 def environment(workspace: Path) -> dict[str, str]:
@@ -94,9 +96,18 @@ def handwritten_tests(workspace: Path, output: Path) -> int:
     return 1 if problems else 0
 
 
+def tool_tests(workspace: Path, output: Path) -> int:
+    if not (workspace / "zephyr" / TEST).is_dir():
+        print(f"{workspace} has no Zephyr with {TEST}. Run the setup first.")
+        return 1
+    settings = {**environment(workspace), "DRIVER_FAULT_SWEEP_BUILD": str(output / "tool-tests")}
+    command = [sys.executable, "-m", "unittest", "discover", "-v", "-s", "tests/native_sim"]
+    return subprocess.run(command, cwd=ROOT, env=settings, check=False).returncode
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("command", choices=["setup", "handwritten-tests"])
+    parser.add_argument("command", choices=["setup", "handwritten-tests", "tool-tests"])
     parser.add_argument("--workspace", type=Path, default=WORKSPACE, help="folder of Zephyr (default: %(default)s)")
     parser.add_argument("--output", type=Path, default=OUTPUT, help="folder of the builds (default: %(default)s)")
     options = parser.parse_args()
@@ -106,7 +117,8 @@ def main() -> int:
     workspace = options.workspace.resolve()
     if options.command == "setup":
         return setup(workspace)
-    return handwritten_tests(workspace, options.output.resolve())
+    run = handwritten_tests if options.command == "handwritten-tests" else tool_tests
+    return run(workspace, options.output.resolve())
 
 
 if __name__ == "__main__":

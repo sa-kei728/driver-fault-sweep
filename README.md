@@ -12,7 +12,7 @@ Drivers are hard to test for a failed transfer: a real board rarely fails at the
 2. **Recovery:** the next normal read returns the right value.
 3. **Time:** the operation ended within a set time.
 
-**Status:** the requirements are written, and the tool does not exist yet. The first version (v0.1) covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1.
+**Status:** the tool is not complete. It can fail one transfer of an operation and record all of them. Trying all transfers in turn and judging the three points come next. The first version (v0.1) covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1.
 
 ## Getting Started
 
@@ -22,7 +22,7 @@ Drivers are hard to test for a failed transfer: a real board rarely fails at the
 
 ### Setup
 
-The tool itself does not run yet. To prepare Zephyr and run its handwritten tests, see [docs/development.md](docs/development.md).
+There is no command for users yet. To prepare Zephyr and run the tests, see [docs/development.md](docs/development.md).
 
 ## Development
 
@@ -39,6 +39,8 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 - [Proposal](docs/proposal.md) (Japanese only)
 - [Requirements](docs/requirements.md) (Japanese only)
 - [Interfaces that the tool may cover](docs/target-interfaces.md) (Japanese only)
+- [Specification: fail one transfer and record the transfers](docs/specs/F01-fault-injection.md)
+- [Interface of the program on native_sim](docs/interfaces/program.md)
 - [Development environment](docs/development.md)
 - [Development tools](docs/tools.md)
 - [Agent harness](docs/harness.md)

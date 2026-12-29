@@ -2,7 +2,7 @@
 
 [日本語](ja/development.md)
 
-How to prepare Zephyr, and how to run its handwritten tests of the P3T1755 driver. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
+How to prepare Zephyr, and how to run its handwritten tests of the P3T1755 driver and the tests of this tool. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
 
 ## Prepare
 
@@ -20,7 +20,7 @@ You need Ubuntu 24.04 and about 2 GB of free space.
    python3 scripts/zephyr.py setup
    ```
 
-To start again, remove the folder and repeat step 2. For another place, add `--workspace <folder>` to this command and to the one below.
+To start again, remove the folder and repeat step 2. For another place, add `--workspace <folder>` to this command and to the two below.
 
 ## Run the handwritten tests
 
@@ -34,7 +34,15 @@ The builds go to `build/`. For another place, add `--output <folder>`. The comma
 - The version of Zephyr is v4.5.1.
 - `git status` shows no change in the source of Zephyr.
 
-GitHub Actions runs the same two commands (`.github/workflows/zephyr.yml`).
+## Run the tests of the tool
+
+```sh
+python3 scripts/zephyr.py tool-tests
+```
+
+This builds the program in `app/` with the unmodified driver of Zephyr, runs it, and checks the acceptance criteria. The tests are in `tests/native_sim/`. `--workspace` and `--output` work as above.
+
+GitHub Actions runs the setup and both kinds of tests (`.github/workflows/zephyr.yml`).
 
 ## Check the Python code
 
