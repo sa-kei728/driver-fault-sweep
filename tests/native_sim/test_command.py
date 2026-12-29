@@ -1,6 +1,7 @@
 """Tests the command as people and the CI use it: what it shows, what it writes, and how it ends."""
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -8,8 +9,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from programs import program
+from programs import MORE_DEVICES, program
 
+from driver_fault_sweep.devices import DEVICETREE
 from driver_fault_sweep.program import run
 from driver_fault_sweep.report import EXIT_FAILED, EXIT_NOT_TESTED, EXIT_PASSED
 
@@ -83,6 +85,34 @@ class Command(unittest.TestCase):
         self.assertEqual((written["zephyr"], written["board"]), ("4.5.1", "native_sim/native/64"))
         devices = {scenario["device"] for scenario in written["scenarios"]}
         self.assertEqual(devices, {"p3t1755@48", "p3t1755@49"})
+
+    # Covers: F05-1
+    def test_the_devices_of_the_devicetree_are_listed(self) -> None:
+        lines = command(program(), "--json", self.file).stdout.splitlines()
+        self.assertRegex(lines[3], "^p3t1755@48 +0x48 +SC-1, SC-3$")
+        self.assertRegex(lines[4], "^p3t1755@49 +0x49 +SC-2, SC-4$")
+        self.assertEqual(lines[5], "")
+        listed = [(device["name"], device["address"]) for device in self.written()["devices"]]
+        self.assertEqual(listed, [("p3t1755@48", 0x48), ("p3t1755@49", 0x49)])
+
+    # Covers: F05-2
+    def test_a_device_without_a_scenario_is_not_supported_and_changes_nothing_else(self) -> None:
+        command(program(), "--json", self.file)
+        alone = self.written()["scenarios"]
+        done = command(program(MORE_DEVICES), "--json", self.file)
+        self.assertEqual((done.returncode, done.stderr), (EXIT_PASSED, ""))
+        self.assertRegex(done.stdout, r"\nbmi160@68 +0x68 +not supported\n")
+        self.assertEqual(self.written()["scenarios"], alone)
+
+    # Covers: F05-3
+    def test_a_build_without_its_devicetree_is_not_tried(self) -> None:
+        # The program itself still works, so only the devicetree can be the reason.
+        copy = self.file.parent / "zephyr" / "zephyr.exe"
+        copy.parent.mkdir()
+        shutil.copy2(program(), copy)
+        done = command(copy)
+        self.assertEqual((done.returncode, done.stdout), (EXIT_NOT_TESTED, ""))
+        self.assertIn(f"{DEVICETREE} cannot be read: FileNotFoundError", done.stderr)
 
     # Covers: F04-5
     def test_one_pair_alone_gives_the_same_as_among_all(self) -> None:

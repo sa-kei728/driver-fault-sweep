@@ -6,7 +6,7 @@
 python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE] [--exemptions FILE]
 ```
 
-It fails each transfer of the driver in turn, shows a table, and ends with an exit code that a CI can use. Run it in the folder of this repository. `PROGRAM` is a program that is already built, as [its own interface](program.md) describes. One command that also builds it comes later. Until then, `python3 scripts/zephyr.py tool-tests` leaves one for each driver in its output folder, such as `tool-tests/unmodified/zephyr/zephyr.exe`.
+It fails each transfer of the driver in turn, shows a table, and ends with an exit code that a CI can use. Run it in the folder of this repository. `PROGRAM` is a program that is already built, as [its own interface](program.md) describes. One command that also builds it comes later. Until then, `python3 scripts/zephyr.py tool-tests` leaves one for each driver in its output folder, such as `tool-tests/unmodified/zephyr/zephyr.exe`. Leave the program in the folder where it was built, because the devicetree is read from there.
 
 ## Options
 
@@ -26,12 +26,13 @@ With `--scenario` and `--fail`, the run without a fault is still done first, bec
 |---|---|
 | 0 | All pairs passed, apart from exempt failures |
 | 1 | At least one pair failed without an exemption, and everything could be tested |
-| 2 | Something could not be tested: a scenario was not ready, a transfer never came, there was no pair at all, the options were wrong, an exemption was wrong, the program did not start, or the JSON file could not be written. It is 2 also when a pair failed as well |
+| 2 | Something could not be tested: a scenario was not ready, a transfer never came, there was no pair at all, the options were wrong, an exemption was wrong, the devicetree could not be read, the program did not start, or the JSON file could not be written. It is 2 also when a pair failed as well |
 
 ## Table
 
-The first line names the devices, the board, and the version of Zephyr. Then each pair has one line, and the last line counts them. The columns are for people and can change. Programs read the JSON file.
+The first line names the devices that were tried, the board, and the version of Zephyr. A short table with all I2C devices follows. Then each pair has one line, and the last line counts them. The columns are for people and can change. Programs read the JSON file.
 
+- The first table has the enabled devices on the emulated I2C buses, from the devicetree of the build, with their addresses and scenarios. `not supported` is a device without a scenario. It was not tried, and does not change the exit code.
 - `k` is the place of the failed transfer in the operation, counted from 1.
 - `Returned` is what the operation returned, and `-` when it did not come back.
 - `Error return`, `Recovery`, and `Time` are the three items of [the judgement](../specs/F03-judgement.md). What failed is in capitals, and `Reason` says why. `exempt` is a failure that is on purpose.
@@ -80,8 +81,17 @@ One object in UTF-8. A field without a value is `null`.
 |---|---|---|
 | `zephyr` | text | The version of Zephyr |
 | `board` | text | The board that the program was built for |
+| `devices` | array of objects | All enabled devices on the emulated I2C buses, tried or not |
 | `scenarios` | array of objects | The scenarios that were tried |
 | `exemptions` | array of objects | The exemptions of the pairs that were tried, with the fields of [the list](#exemptions) and `used`: true when there was a failure to exempt |
+
+Each device:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | text | The name in the devicetree, such as `p3t1755@48` |
+| `address` | whole number | The address on the bus |
+| `scenarios` | array of texts | The names of all its scenarios, tried or not. Empty when the device is not supported |
 
 Each scenario:
 

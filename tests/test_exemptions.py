@@ -34,7 +34,7 @@ def judged(number: int = 2, **others: Judgement) -> Judged:
 
 
 def report(*pairs: Judged) -> Report:
-    return Report(LISTING, (SWEPT,), exempt((EXEMPTION,), pairs), (EXEMPTION,))
+    return Report(LISTING, (), (SWEPT,), exempt((EXEMPTION,), pairs), (EXEMPTION,))
 
 
 class Load(unittest.TestCase):

@@ -9,6 +9,9 @@ from driver_fault_sweep.program import Operated, Run, build
 
 PATCHES = Path(__file__).resolve().parent / "broken_drivers"
 UNMODIFIED = "unmodified"
+# The driver as it is, next to a device that has no scenario.
+MORE_DEVICES = "more_devices"
+OVERLAY = Path(__file__).resolve().parent / f"{MORE_DEVICES}.overlay"
 # Most of a build is the configuration, which uses one core.
 BUILDS_AT_ONCE = 4
 
@@ -19,7 +22,9 @@ def builds() -> dict[str, Future[Path]]:
     folder = Path(os.environ["DRIVER_FAULT_SWEEP_BUILD"])
     patches: dict[str, Path | None] = {UNMODIFIED: None, **{patch.stem: patch for patch in PATCHES.glob("*.patch")}}
     with ThreadPoolExecutor(BUILDS_AT_ONCE) as pool:
-        return {name: pool.submit(build, folder / name, os.environ, patch) for name, patch in patches.items()}
+        started = {name: pool.submit(build, folder / name, os.environ, patch) for name, patch in patches.items()}
+        more_devices = {**os.environ, "EXTRA_DTC_OVERLAY_FILE": str(OVERLAY)}
+        return {**started, MORE_DEVICES: pool.submit(build, folder / MORE_DEVICES, more_devices)}
 
 
 def program(broken_driver: str = UNMODIFIED) -> Path:
