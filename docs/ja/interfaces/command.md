@@ -3,7 +3,7 @@
 [English](../../interfaces/command.md)
 
 ```sh
-python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE]
+python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE] [--exemptions FILE]
 ```
 
 ドライバの転送を1つずつ順に失敗させ、表を示し、CIで使える終了コードで終わります。このリポジトリのフォルダで動かします。`PROGRAM` は、ビルド済みの、[native_simで動くプログラム](program.md)です。ビルドまで行う1つのコマンドは、後で作ります。それまでは、`python3 scripts/zephyr.py tool-tests` が、ドライバごとのプログラムを出力先のフォルダに残します。例: `tool-tests/unmodified/zephyr/zephyr.exe`
@@ -16,6 +16,7 @@ python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE]
 | `--scenario` | 文字列 | すべてのシナリオ | このシナリオだけを試す |
 | `--fail` | 1以上の整数 | 1つずつ順にすべて | この転送だけを失敗させる。`--scenario` が必要 |
 | `--json` | パス | 書かない | 結果と、すべての実行の記録を、このファイルに書く。すでにあれば置き換える |
+| `--exemptions` | パス | 除外なし | [意図した動作による不合格](#除外リスト)を、このファイルから読む |
 
 `--scenario` と `--fail` を指定しても、失敗なしの実行は先に行います。判定が、それと比べるためです。
 
@@ -23,9 +24,9 @@ python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE]
 
 | コード | 意味 |
 |---|---|
-| 0 | すべての組が合格 |
-| 1 | 不合格の組が1つ以上あり、試験はすべてできた |
-| 2 | 試験できなかったものがある。シナリオの準備エラー、転送がそこまで届かなかった、組が1つもない、引数の誤り、プログラムが動かない、JSONファイルを書けない、のどれか。不合格の組もあるときも2 |
+| 0 | 除外した不合格のほかは、すべての組が合格 |
+| 1 | 除外していない不合格の組が1つ以上あり、試験はすべてできた |
+| 2 | 試験できなかったものがある。シナリオの準備エラー、転送がそこまで届かなかった、組が1つもない、引数の誤り、除外の誤り、プログラムが動かない、JSONファイルを書けない、のどれか。不合格の組もあるときも2 |
 
 ## 表
 
@@ -33,9 +34,43 @@ python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE]
 
 - `k` は、失敗させた転送が、操作の中で何回目かです。1から数えます。
 - `Returned` は、操作が返した値です。操作が戻らなかったときは `-` です。
-- `Error return`、`Recovery`、`Time` は、[判定](../specs/F03-judgement.md)の3つの項目(エラー返却、復帰、時間)です。不合格は大文字で示し、`Reason` に理由を書きます。
+- `Error return`、`Recovery`、`Time` は、[判定](../specs/F03-judgement.md)の3つの項目(エラー返却、復帰、時間)です。不合格は大文字で示し、`Reason` に理由を書きます。`exempt` は、意図した動作なので除外した不合格です。
 - 転送がないシナリオは、`nothing to fail`(対象なし)の1行になります。組ではないので、合格の件数に含めません。
 - 失敗なしでも誤るシナリオは `NOT READY`(準備エラー)の1行に、転送がそこまで届かなかった組は `TEST ERROR`(試験エラー)になります。どちらも、ドライバの良し悪しを示しません。
+- 件数の行の後に、除外の件数と、それぞれの理由が続きます。そこで不合格にならず、使わなかった除外は、分けて示します。試さなかった組の除外は、示しません。
+
+## 除外リスト
+
+エラーを返さずにもう一度読むなど、ドライバの意図した動作が不合格になることがあります。それを、UTF-8のJSONファイルに書きます。
+
+```json
+{
+  "exemptions": [
+    {
+      "scenario": "SC-1",
+      "number": 1,
+      "transfer": "0x48 read 2 bytes, first byte 0x00",
+      "item": "error_return",
+      "reason": "The driver reads the temperature once more on purpose"
+    }
+  ]
+}
+```
+
+| 項目 | 型 | 意味 |
+|---|---|---|
+| `scenario` | 文字列 | シナリオ |
+| `number` | 整数 | 失敗させた転送。表の `k` |
+| `transfer` | 文字列 | 表の `Failed transfer` の文。そのまま写す |
+| `item` | `error_return`、`recovery`、`time` のどれか | 不合格でもよい項目を1つ。ほかの項目は、そのまま判定する |
+| `reason` | 文字列 | 意図した動作だといえる理由。空にはできない |
+
+項目はすべて必要で、ほかの項目は書けません。次のときは、誤りのある除外をすべて示し、終了コード2で終わります。
+
+- 項目がないか型が違うとき、理由が空のとき、または同じ除外が2つあるとき。何も試さずに終わります。
+- シナリオがないとき、または、その番号の転送がないか、別の転送のとき。ドライバが変わっていて、別の問題を隠すおそれがあるためです。表は示しません。試さなかったシナリオと、準備エラーのシナリオは、比べません。
+
+不要になった除外は、誤りではありません。消せるように、表に分けて示します。
 
 ## JSONファイル
 
@@ -46,6 +81,7 @@ UTF-8の、1つのオブジェクトです。値がない項目は `null` です
 | `zephyr` | 文字列 | Zephyrのバージョン |
 | `board` | 文字列 | プログラムをビルドしたボード |
 | `scenarios` | オブジェクトの配列 | 試したシナリオ |
+| `exemptions` | オブジェクトの配列 | 試した組の除外。項目は[除外リスト](#除外リスト)と同じで、除外する不合格があったかを示す `used`(true か false)が加わる |
 
 シナリオごとの項目:
 
@@ -63,8 +99,8 @@ UTF-8の、1つのオブジェクトです。値がない項目は `null` です
 | 項目 | 型 | 意味 |
 |---|---|---|
 | `number` | 1からの整数 | 失敗させる転送 |
-| `verdict` | `passed`、`failed`、`test error` のどれか | 組全体の結果。すべての項目が合格したときだけ `passed` |
-| `judgements` | オブジェクト | `error_return`、`recovery`、`time`。それぞれに `verdict`(`passed`、`failed`、`not judged` のどれか)と `reason` がある。試験エラーでは空 |
+| `verdict` | `passed`、`failed`、`test error` のどれか | 組全体の結果。すべての項目が、合格か除外のときだけ `passed` |
+| `judgements` | オブジェクト | `error_return`、`recovery`、`time`。それぞれに `verdict`(`passed`、`failed`、`exempt`、`not judged` のどれか)と `reason` がある。試験エラーでは空 |
 | `value_is_right` | true、false、または `null` | 操作がエラーを返さなかったのに、値が正しかったか。操作がエラーを返したか、戻らなかったときは `null` |
 | `outcome` | `finished`、`killed`、`crashed`、`not failed` のどれか | 実行の終わり方。順に、最後まで動いた、強制終了、異常終了、転送がそこまで届かなかった |
 | `reason` | 文字列 | プログラムの終わり方と出力。最後まで動いたときは空 |

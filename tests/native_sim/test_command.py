@@ -16,6 +16,18 @@ from driver_fault_sweep.report import EXIT_FAILED, EXIT_NOT_TESTED, EXIT_PASSED
 ROOT = Path(__file__).resolve().parent.parent.parent
 # Its resume hides the error of the second transfer, so one of the 5 pairs fails.
 BROKEN = "ignores_resume_error"
+# It reads the temperature once more, so the error return of these two pairs fails.
+RETRIES = "retries"
+ON_PURPOSE = tuple(
+    {
+        "scenario": scenario,
+        "number": number,
+        "transfer": f"{address} read 2 bytes, first byte 0x00",
+        "item": "error_return",
+        "reason": f"{scenario} reads once more on purpose",
+    }
+    for scenario, number, address in (("SC-1", 1, "0x48"), ("SC-2", 2, "0x49"))
+)
 
 
 def command(*arguments: object) -> "subprocess.CompletedProcess[str]":
@@ -28,9 +40,14 @@ class Command(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.file = Path(folder.name) / "results.json"
+        self.exemptions = Path(folder.name) / "exemptions.json"
 
     def written(self) -> Any:
         return json.loads(self.file.read_text(encoding="utf-8"))
+
+    def with_exemptions(self, *entries: object) -> "subprocess.CompletedProcess[str]":
+        self.exemptions.write_text(json.dumps({"exemptions": entries}), encoding="utf-8")
+        return command(program(RETRIES), "--exemptions", self.exemptions, "--json", self.file)
 
     # Covers: F04-1, F04-3
     def test_a_failed_pair_shows_what_to_look_at(self) -> None:
@@ -107,6 +124,39 @@ class Command(unittest.TestCase):
         self.assertEqual(done.returncode, EXIT_NOT_TESTED)
         self.assertIn("Pairs: 5, of which 5 passed", done.stdout)
         self.assertIn(self.file.name, done.stderr)
+
+    # Covers: F03-9
+    def test_what_is_on_purpose_does_not_count(self) -> None:
+        self.assertEqual(command(program(RETRIES)).returncode, EXIT_FAILED)
+        done = self.with_exemptions(*ON_PURPOSE)
+        self.assertEqual((done.returncode, done.stderr), (EXIT_PASSED, ""))
+        pairs = {
+            (found["name"], pair["number"]): pair for found in self.written()["scenarios"] for pair in found["pairs"]
+        }
+        for entry in ON_PURPOSE:
+            judgements = pairs[entry["scenario"], entry["number"]]["judgements"]
+            verdicts = {item: judgement["verdict"] for item, judgement in judgements.items()}
+            self.assertEqual(verdicts, {"error_return": "exempt", "recovery": "passed", "time": "passed"})
+
+    # Covers: F03-10, F03-11
+    def test_an_exemption_that_is_wrong_is_no_failure_of_the_driver(self) -> None:
+        first, second = ON_PURPOSE
+        for name, wrong, expected in (
+            ("no reason", {**second, "reason": ""}, "Exemption 2 (scenario SC-2, number 2, item error_return)"),
+            ("another transfer", {**second, "transfer": first["transfer"]}, "SC-2, k=2, error return does not fit"),
+        ):
+            with self.subTest(name):
+                done = self.with_exemptions(first, wrong)
+                self.assertEqual((done.returncode, done.stdout), (EXIT_NOT_TESTED, ""))
+                self.assertIn(expected, done.stderr)
+                self.assertNotIn("SC-1", done.stderr)
+
+    # Covers: F03-12
+    def test_one_exemption_is_counted_with_its_reason(self) -> None:
+        done = self.with_exemptions(ON_PURPOSE[0])
+        self.assertEqual(done.returncode, EXIT_FAILED)
+        reason = "SC-1, k=1, error return: SC-1 reads once more on purpose"
+        self.assertEqual(done.stdout.splitlines()[-2:], ["Exemptions used: 1", reason])
 
 
 if __name__ == "__main__":

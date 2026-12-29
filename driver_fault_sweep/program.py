@@ -44,6 +44,13 @@ class Transfer:
     result: int
 
 
+def describe(transfer: Transfer) -> str:
+    """One transfer in words. An exemption has the same words, so a change here breaks the lists of the users."""
+    size = f"{transfer.length} byte{'' if transfer.length == 1 else 's'}"
+    start = "" if transfer.first_byte is None else f", first byte 0x{transfer.first_byte:02x}"
+    return f"0x{transfer.address:02x} {transfer.direction} {size}{start}"
+
+
 @dataclass(frozen=True)
 class Snapshot:
     """The value that the driver gives, in millionths, and what it has set in the device."""

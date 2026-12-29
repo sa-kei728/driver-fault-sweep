@@ -147,10 +147,10 @@ IDは一度付けたら変更も再利用もしません。取りやめた要求
 | F03-6 | 失敗の後に無限ループに入るドライバは、「時間」が不合格になる。試験の後に、そのプロセスが残っていない | REQ-018 | ○ | あり |
 | F03-7 | 不正なアドレスに書くドライバと、`k_panic()`を呼ぶドライバは、終了の仕方を理由に不合格になる | REQ-019 | ○ | あり |
 | F03-8 | 1回だけ再試行するドライバには「成功、値は正しい」、F03-1のドライバには「成功、値は誤り」と示す | REQ-020 | ○ | あり |
-| F03-9 | 再試行するドライバの「エラー返却」を理由付きで除外すると、終了コードが0になる。「復帰」と「時間」は、その組でも判定する | REQ-021 |  | まだ |
-| F03-10 | 除外の理由を空にすると、どの除外かを示し、終了コード2で終わる | REQ-022 |  | まだ |
-| F03-11 | 除外に書いた転送の内容を実際と違うものにすると、どの除外かを示し、終了コード2で終わる | REQ-023 |  | まだ |
-| F03-12 | 除外を1件書くと、結果に、件数の1と理由が出る | REQ-024 |  | まだ |
+| F03-9 | 再試行するドライバの「エラー返却」を理由付きで除外すると、終了コードが0になる。「復帰」と「時間」は、その組でも判定する | REQ-021 |  | あり |
+| F03-10 | 除外の理由を空にすると、どの除外かを示し、終了コード2で終わる | REQ-022 |  | あり |
+| F03-11 | 除外に書いた転送の内容を実際と違うものにすると、どの除外かを示し、終了コード2で終わる | REQ-023 |  | あり |
+| F03-12 | 除外を1件書くと、結果に、件数の1と理由が出る | REQ-024 |  | あり |
 | F03-13 | I2Cを使わない作り物の記録を渡して、3つの判定項目の合格と不合格を確かめられる | REQ-025 |  | あり |
 | F04-1 | 不合格の行に、シナリオ、k、失敗させた転送、戻り値、判定、理由の6つがそろっている | REQ-026 |  | あり |
 | F04-2 | JSONファイルから、表と同じ判定と、すべての組の転送の記録を取り出せる | REQ-027 |  | あり |
@@ -228,7 +228,7 @@ v0.1では作りませんが、次の3つを妨げない作りにします。
 
 ## Issueの分け方
 
-この順に分けます。1番は[#3](https://github.com/sa-kei728/driver-fault-sweep/issues/3)、2番は[#4](https://github.com/sa-kei728/driver-fault-sweep/issues/4)、3番は[#7](https://github.com/sa-kei728/driver-fault-sweep/issues/7)、4番は[#12](https://github.com/sa-kei728/driver-fault-sweep/issues/12)、5番は[#14](https://github.com/sa-kei728/driver-fault-sweep/issues/14)、7番は[#16](https://github.com/sa-kei728/driver-fault-sweep/issues/16)です。6番の完了の条件が7番の結果を使うので、7番を6番より先に行います。残りは、まだ作っていません。機能仕様は、機能を作るIssueで一緒に書きます。
+この順に分けます。1番は[#3](https://github.com/sa-kei728/driver-fault-sweep/issues/3)、2番は[#4](https://github.com/sa-kei728/driver-fault-sweep/issues/4)、3番は[#7](https://github.com/sa-kei728/driver-fault-sweep/issues/7)、4番は[#12](https://github.com/sa-kei728/driver-fault-sweep/issues/12)、5番は[#14](https://github.com/sa-kei728/driver-fault-sweep/issues/14)、6番は[#18](https://github.com/sa-kei728/driver-fault-sweep/issues/18)、7番は[#16](https://github.com/sa-kei728/driver-fault-sweep/issues/16)です。6番の完了の条件が7番の結果を使うので、7番を6番より先に行います。残りは、まだ作っていません。機能仕様は、機能を作るIssueで一緒に書きます。
 
 | 順番 | Issue | 完了の条件 |
 | --- | --- | --- |

@@ -3,7 +3,7 @@
 [日本語](../ja/interfaces/command.md)
 
 ```sh
-python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE]
+python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE] [--exemptions FILE]
 ```
 
 It fails each transfer of the driver in turn, shows a table, and ends with an exit code that a CI can use. Run it in the folder of this repository. `PROGRAM` is a program that is already built, as [its own interface](program.md) describes. One command that also builds it comes later. Until then, `python3 scripts/zephyr.py tool-tests` leaves one for each driver in its output folder, such as `tool-tests/unmodified/zephyr/zephyr.exe`.
@@ -16,6 +16,7 @@ It fails each transfer of the driver in turn, shows a table, and ends with an ex
 | `--scenario` | text | all scenarios | Tries only this scenario |
 | `--fail` | whole number, 1 or more | each transfer in turn | Fails only this transfer. Needs `--scenario` |
 | `--json` | path | no file | Writes the results and the records of all runs to this file, and replaces it if it exists |
+| `--exemptions` | path | no exemptions | Reads [the failures that are on purpose](#exemptions) from this file |
 
 With `--scenario` and `--fail`, the run without a fault is still done first, because the judgement compares with it.
 
@@ -23,9 +24,9 @@ With `--scenario` and `--fail`, the run without a fault is still done first, bec
 
 | Code | Meaning |
 |---|---|
-| 0 | All pairs passed |
-| 1 | At least one pair failed, and everything could be tested |
-| 2 | Something could not be tested: a scenario was not ready, a transfer never came, there was no pair at all, the options were wrong, the program did not start, or the JSON file could not be written. It is 2 also when a pair failed as well |
+| 0 | All pairs passed, apart from exempt failures |
+| 1 | At least one pair failed without an exemption, and everything could be tested |
+| 2 | Something could not be tested: a scenario was not ready, a transfer never came, there was no pair at all, the options were wrong, an exemption was wrong, the program did not start, or the JSON file could not be written. It is 2 also when a pair failed as well |
 
 ## Table
 
@@ -33,9 +34,43 @@ The first line names the devices, the board, and the version of Zephyr. Then eac
 
 - `k` is the place of the failed transfer in the operation, counted from 1.
 - `Returned` is what the operation returned, and `-` when it did not come back.
-- `Error return`, `Recovery`, and `Time` are the three items of [the judgement](../specs/F03-judgement.md). What failed is in capitals, and `Reason` says why.
+- `Error return`, `Recovery`, and `Time` are the three items of [the judgement](../specs/F03-judgement.md). What failed is in capitals, and `Reason` says why. `exempt` is a failure that is on purpose.
 - A scenario without transfers has one line with `nothing to fail`. It is no pair, and does not count as passed.
 - A scenario that is wrong without a fault has one line with `NOT READY`. A pair whose transfer never came has `TEST ERROR`. Neither says anything about the driver.
+- After the last line come the exemptions with their reasons, and how many there are. Those that were not needed, because nothing failed there, are apart. Exemptions of pairs that were not tried are left out.
+
+## Exemptions
+
+A driver may do something on purpose that counts as a failure, such as reading once more instead of returning the error. The list says so, in a JSON file in UTF-8:
+
+```json
+{
+  "exemptions": [
+    {
+      "scenario": "SC-1",
+      "number": 1,
+      "transfer": "0x48 read 2 bytes, first byte 0x00",
+      "item": "error_return",
+      "reason": "The driver reads the temperature once more on purpose"
+    }
+  ]
+}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `scenario` | text | The scenario |
+| `number` | whole number | The failed transfer, `k` in the table |
+| `transfer` | text | The words under `Failed transfer` in the table, copied as they are |
+| `item` | `error_return`, `recovery`, or `time` | The one item that may fail. The others still count |
+| `reason` | text | Why this is on purpose. It must not be empty |
+
+All fields must be there, and no others. The command ends with code 2 and names each exemption that is wrong when
+
+- a field is missing or has the wrong type, the reason is empty, or the same exemption is there twice. Then nothing is tried.
+- the scenario does not exist, or the transfer with this number is not there or is another one. The driver has changed, and the exemption could hide something else. No table is shown. Scenarios that were not tried or not ready are not compared.
+
+An exemption that is not needed any more is no error. The table lists it apart, so that you can remove it.
 
 ## JSON File
 
@@ -46,6 +81,7 @@ One object in UTF-8. A field without a value is `null`.
 | `zephyr` | text | The version of Zephyr |
 | `board` | text | The board that the program was built for |
 | `scenarios` | array of objects | The scenarios that were tried |
+| `exemptions` | array of objects | The exemptions of the pairs that were tried, with the fields of [the list](#exemptions) and `used`: true when there was a failure to exempt |
 
 Each scenario:
 
@@ -63,8 +99,8 @@ Each pair:
 | Field | Type | Meaning |
 |---|---|---|
 | `number` | whole number from 1 | The transfer that was to fail |
-| `verdict` | `passed`, `failed`, or `test error` | All items together. `passed` only when each item passed |
-| `judgements` | object | `error_return`, `recovery`, and `time`, each with a `verdict` (`passed`, `failed`, or `not judged`) and a `reason`. Empty for a test error |
+| `verdict` | `passed`, `failed`, or `test error` | All items together. `passed` only when each item passed or was exempt |
+| `judgements` | object | `error_return`, `recovery`, and `time`, each with a `verdict` (`passed`, `failed`, `exempt`, or `not judged`) and a `reason`. Empty for a test error |
 | `value_is_right` | true, false, or `null` | Whether the value was right although the operation returned no error. `null` when it returned an error or did not come back |
 | `outcome` | `finished`, `killed`, `crashed`, or `not failed` | How the run ended. `not failed`: the transfer never came |
 | `reason` | text | How the program ended, with its output. Empty when it finished |
