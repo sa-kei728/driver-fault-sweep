@@ -1,4 +1,4 @@
-# Prepares Zephyr as docs/development.md says, and runs its handwritten tests of the P3T1755 driver and the tests of this tool.
+# Prepares Zephyr as docs/development.md says, tries its P3T1755 driver, and runs its handwritten tests of the driver and the tests of this tool.
 name: zephyr
 
 on:
@@ -25,5 +25,6 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y git cmake ninja-build gcc device-tree-compiler patch python3-venv
       - run: python3 scripts/zephyr.py setup
+      - run: python3 scripts/zephyr.py sweep
       - run: python3 scripts/zephyr.py handwritten-tests
       - run: python3 scripts/zephyr.py tool-tests

@@ -4,7 +4,7 @@
 
 ## Project
 
-driver-fault-sweep fails the bus transfers of a Zephyr device driver one at a time, and judges how the driver reports the error and recovers. It runs without a board, on `native_sim` of Zephyr v4.5.1. The first version (v0.1) covers the unmodified P3T1755 driver on I2C. The tool is not complete: it can fail each transfer in turn, judge the driver, leave out what is on purpose, list the devices, and show the results, but only for a program that is already built. The one command comes next. Start from `docs/requirements.md`.
+driver-fault-sweep fails the bus transfers of a Zephyr device driver one at a time, and judges how the driver reports the error and recovers. It runs without a board, on `native_sim` of Zephyr v4.5.1. The first version (v0.1) covers the unmodified P3T1755 driver on I2C. All parts of v0.1 are there, but it is not released: the user decides whether it is complete. Start from `docs/requirements.md`.
 
 Keep everything here fit for a public repository, also in commits, issues, and pull requests: no personal data, no information about an employer, no names of private projects, and no links that only the owner can open.
 
@@ -12,6 +12,7 @@ Keep everything here fit for a public repository, also in commits, issues, and p
 
 <!-- Add setup, build, test, and lint when they exist. -->
 
+- On Ubuntu 24.04, try the driver: `python3 scripts/zephyr.py sweep`. Prepare Zephyr once before, as `docs/development.md` says.
 - Check documents: `python3 scripts/check_docs.py`
 - Check that requirements, acceptance criteria, and tests belong together: `python3 scripts/check_requirements.py`. A test names its criteria in a comment, such as `Covers: F01-1, F01-2`.
 - Test the scripts: `python3 -m unittest discover -s tests`

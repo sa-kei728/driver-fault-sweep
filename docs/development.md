@@ -2,7 +2,7 @@
 
 [日本語](ja/development.md)
 
-How to prepare Zephyr, and how to run its handwritten tests of the P3T1755 driver and the tests of this tool. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
+How to prepare Zephyr, try its P3T1755 driver, and run its handwritten tests of the driver and the tests of this tool. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
 
 ## Prepare
 
@@ -20,7 +20,15 @@ You need Ubuntu 24.04 and about 2 GB of free space.
    python3 scripts/zephyr.py setup
    ```
 
-To start again, remove the folder and repeat step 2. For another place, add `--workspace <folder>` to this command and to the two below.
+To start again, remove the folder and repeat step 2. For another place, add `--workspace <folder>` to this command and to those below.
+
+## Try the driver
+
+```sh
+python3 scripts/zephyr.py sweep
+```
+
+This builds a program with the unmodified driver, fails each of its bus transfers in turn, and shows the results. It needs no administrator rights. [The interface of the command](interfaces/command.md) describes the options, the table, and the exit codes.
 
 ## Run the handwritten tests
 
@@ -28,7 +36,7 @@ To start again, remove the folder and repeat step 2. For another place, add `--w
 python3 scripts/zephyr.py handwritten-tests
 ```
 
-The builds go to `build/`. For another place, add `--output <folder>`. The command ends with the exit code 1 when one of these is not true:
+The builds go to `build/`. For another place, add `--output <folder>`. The command ends with the exit code 1 when one of these is not true, and with 2 when Zephyr or a tool is missing:
 
 - Exactly 11 tests ran on `native_sim/native/64`, and all passed.
 - The version of Zephyr is v4.5.1.
@@ -42,7 +50,7 @@ python3 scripts/zephyr.py tool-tests
 
 This builds the program in `app/` with the unmodified driver of Zephyr, and with the broken ones from `tests/native_sim/broken_drivers/`, runs it, and checks the acceptance criteria. The tests are in `tests/native_sim/`. `--workspace` and `--output` work as above.
 
-GitHub Actions runs the setup and both kinds of tests (`.github/workflows/zephyr.yml`).
+GitHub Actions runs the setup, tries the driver with the same command, and runs both kinds of tests (`.github/workflows/zephyr.yml`).
 
 ## Check the Python code
 

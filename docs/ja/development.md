@@ -2,7 +2,7 @@
 
 [English](../development.md)
 
-Zephyrを用意し、付属のP3T1755ドライバの手書きのテストと、このツールのテストを動かす手順です。基板もZephyr SDKも要りません。Ubuntuのコンパイラでビルドし、普通のプログラムとして動かします(`native_sim/native/64`)。
+Zephyrを用意し、付属のP3T1755ドライバを試し、その手書きのテストと、このツールのテストを動かす手順です。基板もZephyr SDKも要りません。Ubuntuのコンパイラでビルドし、普通のプログラムとして動かします(`native_sim/native/64`)。
 
 ## 用意
 
@@ -20,7 +20,15 @@ Ubuntu 24.04と、約2 GBの空きが要ります。
    python3 scripts/zephyr.py setup
    ```
 
-やり直すときは、フォルダを消して手順2を繰り返します。別の場所に置くときは、このコマンドと下の2つのコマンドに `--workspace <フォルダ>` を付けます。
+やり直すときは、フォルダを消して手順2を繰り返します。別の場所に置くときは、このコマンドと下のコマンドに `--workspace <フォルダ>` を付けます。
+
+## ドライバを試す
+
+```sh
+python3 scripts/zephyr.py sweep
+```
+
+無改造のドライバでプログラムをビルドし、バスの転送を1つずつ順に失敗させ、結果を示します。管理者権限は要りません。オプション、表、終了コードは、[コマンドのインターフェイス](interfaces/command.md)にあります。
 
 ## 手書きのテストを動かす
 
@@ -28,7 +36,7 @@ Ubuntu 24.04と、約2 GBの空きが要ります。
 python3 scripts/zephyr.py handwritten-tests
 ```
 
-ビルドしたものは `build/` に入ります。別の場所に置くときは `--output <フォルダ>` を付けます。次のどれかが成り立たないと、終了コード1で終わります。
+ビルドしたものは `build/` に入ります。別の場所に置くときは `--output <フォルダ>` を付けます。Zephyrか必要な道具がないと終了コード2で、次のどれかが成り立たないと終了コード1で終わります。
 
 - `native_sim/native/64` でちょうど11件のテストが動き、すべて合格した。
 - Zephyrのバージョンがv4.5.1である。
@@ -42,7 +50,7 @@ python3 scripts/zephyr.py tool-tests
 
 `app/` のプログラムを、Zephyrの無改造のドライバと、`tests/native_sim/broken_drivers/` の壊したドライバのそれぞれと一緒にビルドして動かし、受け入れ条件を確かめます。テストは `tests/native_sim/` にあります。`--workspace` と `--output` は、上と同じように使えます。
 
-GitHub Actionsも、用意と両方のテストを動かします(`.github/workflows/zephyr.yml`)。
+GitHub Actionsも、用意、同じコマンドでのドライバの試験、両方のテストを動かします(`.github/workflows/zephyr.yml`)。
 
 ## Pythonのコードを検査する
 

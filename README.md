@@ -12,7 +12,7 @@ Drivers are hard to test for a failed transfer: a real board rarely fails at the
 2. **Recovery:** the next normal read returns the right value.
 3. **Time:** the operation ended within a set time.
 
-**Status:** the tool is not complete. It can fail each transfer of an operation in turn, judge the three points, leave out what the driver does on purpose, list the devices, and show the results, but you have to build the program that runs the driver first. One command for all of it comes next. The first version (v0.1) covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1.
+**Status:** all parts of the first version (v0.1) are there, but it is not released yet. One command builds a program with the driver, and shows the results. It can fail each transfer of an operation in turn, judge the three points, leave out what the driver does on purpose, and list the devices. The first version covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1.
 
 ## Getting Started
 
@@ -22,7 +22,15 @@ Drivers are hard to test for a failed transfer: a real board rarely fails at the
 
 ### Setup
 
-There is no command for users yet. To prepare Zephyr and run the tests, see [docs/development.md](docs/development.md).
+Prepare Zephyr once, as [docs/development.md](docs/development.md) says.
+
+### Try the driver
+
+```sh
+python3 scripts/zephyr.py sweep
+```
+
+The options, the table, and the exit codes are in [docs/interfaces/command.md](docs/interfaces/command.md).
 
 ## Development
 
@@ -43,6 +51,7 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 - [Specification: fail each transfer in turn](docs/specs/F02-sweep.md)
 - [Specification: judge the driver](docs/specs/F03-judgement.md)
 - [Specification: show the results](docs/specs/F04-report.md)
+- [Specification: run it with one command](docs/specs/F06-one-command.md)
 - [Interface of the command](docs/interfaces/command.md)
 - [Interface of the program on native_sim](docs/interfaces/program.md)
 - [Development environment](docs/development.md)

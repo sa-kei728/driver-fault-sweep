@@ -3,16 +3,26 @@
 [English](../../interfaces/command.md)
 
 ```sh
+python3 scripts/zephyr.py sweep [--workspace FOLDER] [--output FOLDER] [OPTIONS]
+```
+
+Zephyrの無改造のドライバでプログラムをビルドし、ドライバの転送を1つずつ順に失敗させ、表を示し、CIで使える終了コードで終わります。先に1回だけ、[開発環境](../development.md)のとおりにZephyrを用意します。どのフォルダからでも動かせます。
+
+変更したドライバのものなど、ビルド済みのプログラムを試すときは、このリポジトリのフォルダで次を動かします。
+
+```sh
 python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE] [--exemptions FILE]
 ```
 
-ドライバの転送を1つずつ順に失敗させ、表を示し、CIで使える終了コードで終わります。このリポジトリのフォルダで動かします。`PROGRAM` は、ビルド済みの、[native_simで動くプログラム](program.md)です。ビルドまで行う1つのコマンドは、後で作ります。それまでは、`python3 scripts/zephyr.py tool-tests` が、ドライバごとのプログラムを出力先のフォルダに残します。例: `tool-tests/unmodified/zephyr/zephyr.exe`。デバイスツリーをビルドのフォルダから読むので、プログラムは、ビルドした場所に置いたままにします。
+表と終了コードは、どちらも同じです。`PROGRAM` は、[native_simで動くプログラム](program.md)です。`sweep` は、出力先のフォルダの `sweep/zephyr/zephyr.exe` にプログラムを残します。`python3 scripts/zephyr.py tool-tests` は、壊したドライバごとのプログラムを残します。例: `tool-tests/retries/zephyr/zephyr.exe`。デバイスツリーをビルドのフォルダから読むので、プログラムは、ビルドした場所に置いたままにします。
 
 ## 引数
 
 | 引数 | 型 | 既定値 | 意味 |
 |---|---|---|---|
-| `PROGRAM` | パス | なし(必須) | `native_sim` でドライバを動かすプログラム |
+| `PROGRAM` | パス | なし(必須) | `native_sim` でドライバを動かすプログラム。`sweep` では使わない |
+| `--workspace` | パス | ホームの `driver-fault-sweep-zephyr` | Zephyrのフォルダ。`sweep` だけで使う |
+| `--output` | パス | リポジトリの `build` | ビルドするフォルダ。`sweep` だけで使う |
 | `--scenario` | 文字列 | すべてのシナリオ | このシナリオだけを試す |
 | `--fail` | 1以上の整数 | 1つずつ順にすべて | この転送だけを失敗させる。`--scenario` が必要 |
 | `--json` | パス | 書かない | 結果と、すべての実行の記録を、このファイルに書く。すでにあれば置き換える |
@@ -26,7 +36,7 @@ python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE]
 |---|---|
 | 0 | 除外した不合格のほかは、すべての組が合格 |
 | 1 | 除外していない不合格の組が1つ以上あり、試験はすべてできた |
-| 2 | 試験できなかったものがある。シナリオの準備エラー、転送がそこまで届かなかった、組が1つもない、引数の誤り、除外の誤り、デバイスツリーを読めない、プログラムが動かない、JSONファイルを書けない、のどれか。不合格の組もあるときも2 |
+| 2 | 試験できなかったものがある。シナリオの準備エラー、転送がそこまで届かなかった、組が1つもない、引数の誤り、除外の誤り、デバイスツリーを読めない、プログラムが動かない、必要な道具やZephyrがない、ビルドに失敗した(理由はビルドの出力にある)、JSONファイルを書けない、のどれか。不合格の組もあるときも2 |
 
 ## 表
 
