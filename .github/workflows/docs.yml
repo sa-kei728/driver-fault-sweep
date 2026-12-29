@@ -1,4 +1,5 @@
 # Checks the documents: the translations have the same shape, and links and named sections exist.
+# Also checks that requirements, acceptance criteria, and tests belong together.
 name: docs
 
 on:
@@ -24,3 +25,5 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check_docs.py
+      - run: python3 scripts/check_requirements.py
+      - run: python3 -m unittest discover -s tests
