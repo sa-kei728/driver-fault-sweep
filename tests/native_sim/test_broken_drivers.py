@@ -21,7 +21,8 @@ ALL = {Item.ERROR_RETURN, Item.RECOVERY, Item.TIME}
 # The pairs in which the read of the temperature fails, and the one in which a one-shot reading cannot start.
 READS: tuple[Name, ...] = (("SC-1", 1), ("SC-2", 2))
 START: Name = ("SC-2", 1)
-RESUME_WRITE: Name = ("SC-4", 2)
+# The pairs in which the resume fails: the read of the configuration, and its write.
+RESUMES: tuple[Name, ...] = (("SC-4", 1), ("SC-4", 2))
 
 
 @functools.cache
@@ -90,8 +91,15 @@ class BrokenDriver(unittest.TestCase):
 
     # Covers: F03-4
     def test_that_loses_the_configuration_fails_the_recovery(self) -> None:
-        self.assertEqual(failures("ignores_resume_error"), {RESUME_WRITE: {Item.ERROR_RETURN, Item.RECOVERY}})
-        self.assertIn("left the state 0, not 1", reason("ignores_resume_error", RESUME_WRITE, Item.RECOVERY))
+        self.assertEqual(failures("ignores_resume_error"), {RESUMES[1]: {Item.ERROR_RETURN, Item.RECOVERY}})
+        self.assertIn("left the state 0, not 1", reason("ignores_resume_error", RESUMES[1], Item.RECOVERY))
+
+    # Covers: F03-14
+    def test_that_returns_an_error_from_a_second_resume_fails_the_recovery(self) -> None:
+        self.assertEqual(failures("keeps_resume_error"), {name: {Item.RECOVERY} for name in RESUMES})
+        for name in RESUMES:
+            with self.subTest(pair=name):
+                self.assertIn("done again, returned -5", reason("keeps_resume_error", name, Item.RECOVERY))
 
     # Covers: F03-5
     def test_that_waits_fails_the_time(self) -> None:

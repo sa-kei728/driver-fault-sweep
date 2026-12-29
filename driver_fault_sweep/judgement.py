@@ -93,6 +93,8 @@ def recovery(scenario: Scenario, baseline: Run, pair: Pair) -> Judgement:
     checked = pair.run.checked
     if checked is None:
         return failed(f"There was no reading after the operation. {ending(pair)}")
+    if pair.run.retried and pair.run.retried.result < 0:
+        return failed(f"The operation, done again, returned {pair.run.retried.result}")
     if checked.result:
         return failed(f"The reading after the operation returned {checked.result}")
     if checked.value_micro != scenario.checked_micro:

@@ -1,0 +1,21 @@
+The driver puts the settings back in a second resume, but returns an error again.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -174,6 +174,7 @@
+ {
+ 	const struct p3t1755_config *config = dev->config;
+ 	struct p3t1755_data *data = dev->data;
++	static bool failed;
+ 	int put_ret;
+ 	int ret;
+ 
+@@ -230,7 +231,8 @@
+ 		}
+ 	}
+ 
+-	return ret;
++	failed = failed || ret != 0;
++	return failed ? -EIO : 0;
+ }
+ 
+ static int p3t1755_pm_hook(const struct device *dev, enum pm_device_action action)
