@@ -140,8 +140,8 @@ When several changes are open at the same time and each one adds to the end of t
 
 Long functions, missing types, and values that are written twice come in with single changes that each look fine. A rule without a check does not stop them, so let the CI check what a tool can check.
 
-- **Complexity:** a function has a complexity of 10 or less. Use the check of the linter, such as `C901` of Ruff or `complexity` of ESLint. Tools count in different ways, so say in the rule which one decides. Do not cut up a function that reads well from top to bottom only to lower the number: keep it as an exception, with the reason next to it.
-- **Types:** new functions have types for their parameters and for what they return, and a type checker runs in the CI. Say whether the tests are exempt.
+- **Complexity:** a function has a complexity of 10 or less. `C901` of Ruff decides. Do not cut up a function that reads well from top to bottom only to lower the number: keep it as an exception, with the reason next to it.
+- **Types:** new functions have types for their parameters and for what they return, and mypy checks them in the CI, in its strict mode. The tests are not exempt.
 - **Style:** use the formatter and the rules of the language or the framework, and no settings of your own without a reason.
 - **One place for each value:** within one language, write a limit, a default, or a format once. When two languages need it, add a test that fails when only one of them changes.
 - **Editor:** keep the settings and the recommended extensions of the editor in the repository, so that completion and "Go to definition" work after the project is opened. Say what has to be built first.
@@ -276,7 +276,7 @@ A template does not copy these settings. [`.github/repository-settings.json`](..
 | Setting | Value | Reason |
 |---|---|---|
 | Visibility | Public | Chosen when the repository is created, so it is not in the files. See [Public or private](#public-or-private) |
-| Ruleset for `main` | Pull request and checks required, no force push. Administrators are exempt: they can force push, push directly, and merge without the checks | No untested change by mistake, while an administrator can still repair the history |
+| Ruleset for `main` | Pull request and the checks `Documents` and `Zephyr` required, no force push. Administrators are exempt: they can force push, push directly, and merge without the checks | No untested change by mistake, while an administrator can still repair the history |
 | Ruleset for the deletion of `main` | Nobody can delete it, administrators included | The history stays |
 | Ruleset for tags `v*` | No change, no deletion | See [Releases](#4-releases) |
 | Auto-merge, and deletion of merged branches | On | No waiting for checks |
@@ -300,7 +300,7 @@ python3 scripts/setup_github.py --check  # only compare, and change nothing
 - An agent may use `--check` at any time. It runs the script without it only when the user agreed, and then with `--yes`.
 - A ruleset can also be imported by hand: **Settings** > **Rules** > **Rulesets** > **New ruleset** > **Import a ruleset**, with a file from `.github/rulesets/`.
 
-**State on December 29, 2026:** all settings of the table are made, and `--check` finds no difference. The ruleset for `main` also forbids the deletion of `main`, which the ruleset of its own forbids for administrators too. The project does without none of the settings.
+**State on December 30, 2026:** all settings of the table are made, and `--check` finds no difference. The ruleset for `main` also forbids the deletion of `main`, which the ruleset of its own forbids for administrators too. The project does without none of the settings.
 
 ### Public or private
 

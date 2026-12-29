@@ -36,6 +36,25 @@ The builds go to `build/`. For another place, add `--output <folder>`. The comma
 
 GitHub Actions runs the same two commands (`.github/workflows/zephyr.yml`).
 
+## Check the Python code
+
+Ruff checks the style and the complexity of the functions, and mypy checks the types. `pyproject.toml` has their settings, and `requirements-dev.txt` their versions. Install them once, into the folder `.venv` of the repository:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+```
+
+Then run them from the root of the repository. GitHub Actions runs the same three commands (`.github/workflows/docs.yml`).
+
+```sh
+.venv/bin/ruff check
+.venv/bin/ruff format --check
+.venv/bin/mypy
+```
+
+`.venv/bin/ruff format` corrects the format.
+
 ## Why the script does not only call Twister
 
 Twister is the test runner of Zephyr. With Zephyr v4.5.1, two things go wrong without the options that the script adds:

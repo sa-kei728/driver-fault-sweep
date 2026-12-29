@@ -1,0 +1,3 @@
+# The tools that check the Python code. Dependabot proposes updates.
+mypy==2.5.0
+ruff==0.17.8

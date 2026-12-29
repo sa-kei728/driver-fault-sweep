@@ -6,13 +6,14 @@ Run them from the root of the repository: python3 -m unittest discover -s tests
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from zephyr import BOARD, TEST_CASES, ZEPHYR_VERSION, judge  # noqa: E402
+from zephyr import BOARD, TEST_CASES, ZEPHYR_VERSION, judge
 
 
-def report(statuses: list[str], version: str = ZEPHYR_VERSION, platform: str = BOARD) -> dict:
+def report(statuses: list[str], version: str = ZEPHYR_VERSION, platform: str = BOARD) -> dict[str, Any]:
     cases = [{"identifier": f"case{number}", "status": status} for number, status in enumerate(statuses)]
     return {"environment": {"zephyr_version": version}, "testsuites": [{"platform": platform, "testcases": cases}]}
 

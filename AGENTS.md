@@ -15,6 +15,7 @@ Keep everything here fit for a public repository, also in commits, issues, and p
 - Check documents: `python3 scripts/check_docs.py`
 - Check that requirements, acceptance criteria, and tests belong together: `python3 scripts/check_requirements.py`. A test names its criteria in a comment, such as `Covers: F01-1, F01-2`.
 - Test the scripts: `python3 -m unittest discover -s tests`
+- Check the Python code: `ruff check`, `ruff format --check`, and `mypy`. Install them once before, as `docs/development.md` says.
 - On Ubuntu 24.04, run the handwritten tests of Zephyr: `python3 scripts/zephyr.py handwritten-tests`. Prepare Zephyr once before, as `docs/development.md` says.
 
 ## Working rules

@@ -1,5 +1,5 @@
 # Checks the documents: the translations have the same shape, and links and named sections exist.
-# Also checks that requirements, acceptance criteria, and tests belong together.
+# Also checks that requirements, acceptance criteria, and tests belong together, and the Python code.
 name: docs
 
 on:
@@ -27,3 +27,11 @@ jobs:
       - run: python3 scripts/check_docs.py
       - run: python3 scripts/check_requirements.py
       - run: python3 -m unittest discover -s tests
+      - name: Install Ruff and mypy
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks/bin/pip" install --quiet -r requirements-dev.txt
+          echo "$RUNNER_TEMP/checks/bin" >> "$GITHUB_PATH"
+      - run: ruff check
+      - run: ruff format --check
+      - run: mypy

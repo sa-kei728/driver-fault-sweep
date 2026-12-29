@@ -1,0 +1,18 @@
+# Settings of the tools that check the Python code. docs/development.md says how to run them.
+
+[tool.ruff]
+line-length = 120
+# scripts/setup_github.py also runs on this version.
+target-version = "py39"
+
+[tool.ruff.lint]
+# In addition to the rules that Ruff turns on by itself: the complexity of a function.
+extend-select = ["C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.mypy]
+# The tests are not exempt.
+files = ["scripts", "tests"]
+strict = true
