@@ -1,0 +1,73 @@
+# Interface: the Command
+
+[日本語](../ja/interfaces/command.md)
+
+```sh
+python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE]
+```
+
+It fails each transfer of the driver in turn, shows a table, and ends with an exit code that a CI can use. Run it in the folder of this repository. `PROGRAM` is a program that is already built, as [its own interface](program.md) describes. One command that also builds it comes later. Until then, `python3 scripts/zephyr.py tool-tests` leaves one for each driver in its output folder, such as `tool-tests/unmodified/zephyr/zephyr.exe`.
+
+## Options
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `PROGRAM` | path | none, must be given | The program that runs the driver on `native_sim` |
+| `--scenario` | text | all scenarios | Tries only this scenario |
+| `--fail` | whole number, 1 or more | each transfer in turn | Fails only this transfer. Needs `--scenario` |
+| `--json` | path | no file | Writes the results and the records of all runs to this file, and replaces it if it exists |
+
+With `--scenario` and `--fail`, the run without a fault is still done first, because the judgement compares with it.
+
+## Exit Codes
+
+| Code | Meaning |
+|---|---|
+| 0 | All pairs passed |
+| 1 | At least one pair failed, and everything could be tested |
+| 2 | Something could not be tested: a scenario was not ready, a transfer never came, there was no pair at all, the options were wrong, the program did not start, or the JSON file could not be written. It is 2 also when a pair failed as well |
+
+## Table
+
+The first line names the devices, the board, and the version of Zephyr. Then each pair has one line, and the last line counts them. The columns are for people and can change. Programs read the JSON file.
+
+- `k` is the place of the failed transfer in the operation, counted from 1.
+- `Returned` is what the operation returned, and `-` when it did not come back.
+- `Error return`, `Recovery`, and `Time` are the three items of [the judgement](../specs/F03-judgement.md). What failed is in capitals, and `Reason` says why.
+- A scenario without transfers has one line with `nothing to fail`. It is no pair, and does not count as passed.
+- A scenario that is wrong without a fault has one line with `NOT READY`. A pair whose transfer never came has `TEST ERROR`. Neither says anything about the driver.
+
+## JSON File
+
+One object in UTF-8. A field without a value is `null`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `zephyr` | text | The version of Zephyr |
+| `board` | text | The board that the program was built for |
+| `scenarios` | array of objects | The scenarios that were tried |
+
+Each scenario:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | text | The name for `--scenario` |
+| `device` | text | The device in the devicetree |
+| `status` | `swept`, `nothing to fail`, or `not ready` | Whether its transfers were failed |
+| `reason` | text | Why it was not ready, with the output of the program. Empty otherwise |
+| `baseline` | run or `null` | The run without a fault. `null` when it did not end |
+| `pairs` | array of objects | One for each transfer that was to fail |
+
+Each pair:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `number` | whole number from 1 | The transfer that was to fail |
+| `verdict` | `passed`, `failed`, or `test error` | All items together. `passed` only when each item passed |
+| `judgements` | object | `error_return`, `recovery`, and `time`, each with a `verdict` (`passed`, `failed`, or `not judged`) and a `reason`. Empty for a test error |
+| `value_is_right` | true, false, or `null` | Whether the value was right although the operation returned no error. `null` when it returned an error or did not come back |
+| `outcome` | `finished`, `killed`, `crashed`, or `not failed` | How the run ended. `not failed`: the transfer never came |
+| `reason` | text | How the program ended, with its output. Empty when it finished |
+| `run` | run | What happened, as far as it came |
+
+A run has `before`, `transfers`, `operated`, `retried`, and `checked`. Their fields are those of [the program](program.md), with two differences: `operated.after` holds the `value_micro` and the `state` after the operation, and a transfer without a `first_byte` has `null` there.

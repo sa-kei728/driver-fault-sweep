@@ -13,7 +13,7 @@ from pathlib import Path
 from programs import PATCHES, UNMODIFIED, operated, program
 
 from driver_fault_sweep.judgement import Item, Judged, Verdict, judge
-from driver_fault_sweep.program import TIME_LIMIT, scenarios
+from driver_fault_sweep.program import TIME_LIMIT, listing
 from driver_fault_sweep.sweep import sweep
 
 Name = tuple[str, int]
@@ -26,7 +26,7 @@ RESUME_WRITE: Name = ("SC-4", 2)
 
 @functools.cache
 def judged(broken_driver: str = UNMODIFIED) -> dict[Name, Judged]:
-    known = scenarios(program(broken_driver))
+    known = listing(program(broken_driver)).scenarios
     pairs = judge(known, sweep(program(broken_driver), known))
     return {(judged.pair.scenario, judged.pair.number): judged for judged in pairs}
 

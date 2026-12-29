@@ -10,7 +10,7 @@ import unittest
 
 from programs import program
 
-from driver_fault_sweep.program import scenarios
+from driver_fault_sweep.program import listing
 from driver_fault_sweep.sweep import Outcome, Pair, Result, Status, sweep, try_pair
 
 
@@ -23,7 +23,7 @@ class Sweep(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.results = sweep(program(), scenarios(program()))
+        cls.results = sweep(program(), listing(program()).scenarios)
 
     # Covers: F02-1
     def test_each_transfer_of_each_scenario_fails_once(self) -> None:
@@ -55,7 +55,7 @@ class Sweep(unittest.TestCase):
         ):
             with self.subTest(broken_driver=broken_driver):
                 broken = program(broken_driver)
-                results = pairs(sweep(broken, scenarios(broken)))
+                results = pairs(sweep(broken, listing(broken).scenarios))
                 hit = [pair for pair in results if pair.outcome is not Outcome.FINISHED]
                 self.assertEqual([(pair.scenario, pair.number, pair.outcome) for pair in hit], [("SC-2", 1, outcome)])
                 self.assertIn(reason, hit[0].reason)
@@ -68,7 +68,7 @@ class Sweep(unittest.TestCase):
     def test_a_scenario_that_is_wrong_without_a_fault_is_not_swept(self) -> None:
         wrong = [
             dataclasses.replace(scenario, expected_micro=31_000_000) if scenario.name == "SC-2" else scenario
-            for scenario in scenarios(program())
+            for scenario in listing(program()).scenarios
         ]
         results = {result.scenario: result for result in sweep(program(), wrong)}
         self.assertEqual((results["SC-2"].status, results["SC-2"].pairs), (Status.NOT_READY, ()))
@@ -89,7 +89,7 @@ class Sweep(unittest.TestCase):
     # Covers: F02-7
     def test_three_sweeps_give_the_same(self) -> None:
         for _ in range(2):
-            self.assertEqual(sweep(program(), scenarios(program())), self.results)
+            self.assertEqual(sweep(program(), listing(program()).scenarios), self.results)
 
 
 if __name__ == "__main__":

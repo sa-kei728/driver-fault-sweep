@@ -1,0 +1,113 @@
+"""Tests the command as people and the CI use it: what it shows, what it writes, and how it ends."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+from programs import program
+
+from driver_fault_sweep.program import run
+from driver_fault_sweep.report import EXIT_FAILED, EXIT_NOT_TESTED, EXIT_PASSED
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+# Its resume hides the error of the second transfer, so one of the 5 pairs fails.
+BROKEN = "ignores_resume_error"
+
+
+def command(*arguments: object) -> "subprocess.CompletedProcess[str]":
+    given = [sys.executable, "-m", "driver_fault_sweep", *map(str, arguments)]
+    return subprocess.run(given, cwd=ROOT, check=False, capture_output=True, text=True)
+
+
+class Command(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name) / "results.json"
+
+    def written(self) -> Any:
+        return json.loads(self.file.read_text(encoding="utf-8"))
+
+    # Covers: F04-1, F04-3
+    def test_a_failed_pair_shows_what_to_look_at(self) -> None:
+        done = command(program(BROKEN))
+        self.assertEqual((done.returncode, done.stderr), (EXIT_FAILED, ""))
+        [line] = [line for line in done.stdout.splitlines() if "FAILED" in line]
+        shown = ["SC-4", "2", "0x49 write 1 byte, first byte 0x01", "0", "FAILED", "FAILED", "passed"]
+        reason = "The operation returned 0, which is no error, and the value is right. The operation left the state 0"
+        self.assertRegex(line, "^" + "  +".join([*shown, reason]))
+
+    # Covers: F04-2
+    def test_the_file_has_the_same_judgements_and_all_transfers(self) -> None:
+        done = command(program(BROKEN), "--json", self.file)
+        rows = {tuple(line.split()[:2]): line for line in done.stdout.splitlines() if line.startswith("SC-")}
+        pairs = [(scenario["name"], pair) for scenario in self.written()["scenarios"] for pair in scenario["pairs"]]
+        self.assertEqual(len(pairs), 5)
+        for scenario, pair in pairs:
+            with self.subTest(scenario=scenario, number=pair["number"]):
+                row = rows[scenario, str(pair["number"])]
+                verdicts = [judgement["verdict"] for judgement in pair["judgements"].values()]
+                self.assertRegex(row.lower(), "  +".join(verdicts))
+                self.assertEqual(pair["verdict"] == "failed", "FAILED" in row)
+                transfers = run(program(BROKEN), scenario, fail=pair["number"]).transfers
+                self.assertEqual(pair["run"]["transfers"], [vars(transfer) for transfer in transfers])
+
+    # Covers: F04-3, F04-4
+    def test_the_conditions_are_in_the_table_and_in_the_file(self) -> None:
+        done = command(program(), "--json", self.file)
+        self.assertEqual((done.returncode, done.stderr), (EXIT_PASSED, ""))
+        title = done.stdout.splitlines()[0]
+        self.assertEqual(title, "p3t1755@48, p3t1755@49 on native_sim/native/64, Zephyr 4.5.1")
+        written = self.written()
+        self.assertEqual((written["zephyr"], written["board"]), ("4.5.1", "native_sim/native/64"))
+        devices = {scenario["device"] for scenario in written["scenarios"]}
+        self.assertEqual(devices, {"p3t1755@48", "p3t1755@49"})
+
+    # Covers: F04-5
+    def test_one_pair_alone_gives_the_same_as_among_all(self) -> None:
+        for broken_driver, code in (("unmodified", EXIT_PASSED), ("ignores_read_error", EXIT_FAILED)):
+            with self.subTest(broken_driver):
+                command(program(broken_driver), "--json", self.file)
+                [among_all] = [scenario for scenario in self.written()["scenarios"] if scenario["name"] == "SC-2"]
+                done = command(program(broken_driver), "--scenario=SC-2", "--fail=2", "--json", self.file)
+                [alone] = self.written()["scenarios"]
+                self.assertEqual(alone["pairs"], among_all["pairs"][1:])
+                self.assertEqual(done.returncode, code)
+
+    # Covers: F04-3
+    def test_what_cannot_be_tried_ends_with_its_own_code(self) -> None:
+        for name, arguments, expected in (
+            ("a transfer that never comes", ["--scenario=SC-2", "--fail=3"], "TEST ERROR"),
+            ("a transfer of a scenario without any", ["--scenario=SC-3", "--fail=1"], "TEST ERROR"),
+            ("only a scenario without transfers", ["--scenario=SC-3"], "nothing to fail"),
+            ("no such scenario", ["--scenario=SC-9"], "There is no scenario SC-9"),
+            ("a transfer before the first", ["--scenario=SC-2", "--fail=0"], "Transfers count from 1"),
+            ("a transfer of no scenario", ["--fail=1"], "--fail needs --scenario"),
+        ):
+            with self.subTest(name):
+                done = command(program(), *arguments)
+                self.assertEqual(done.returncode, EXIT_NOT_TESTED)
+                self.assertIn(expected, done.stdout + done.stderr)
+
+    # Covers: F04-3
+    def test_a_program_that_is_missing_or_another_one_is_no_failure_of_the_driver(self) -> None:
+        for name in ("/no/such/program", sys.executable, "/bin/true"):
+            with self.subTest(name):
+                done = command(name)
+                self.assertEqual((done.returncode, done.stdout), (EXIT_NOT_TESTED, ""))
+                self.assertNotEqual(done.stderr, "")
+
+    # Covers: F04-3
+    def test_the_table_is_there_when_the_file_cannot_be_written(self) -> None:
+        done = command(program(), "--json", self.file / "in a folder that is missing")
+        self.assertEqual(done.returncode, EXIT_NOT_TESTED)
+        self.assertIn("Pairs: 5, of which 5 passed", done.stdout)
+        self.assertIn(self.file.name, done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

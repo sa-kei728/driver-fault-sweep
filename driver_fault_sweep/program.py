@@ -60,9 +60,19 @@ class Scenario:
     """
 
     name: str
+    device: str
     expected_micro: int
     restores_state: bool
     checked_micro: int
+
+
+@dataclass(frozen=True)
+class Listing:
+    """What a program was built for, and what it can run."""
+
+    zephyr: str
+    board: str
+    scenarios: tuple[Scenario, ...]
 
 
 @dataclass(frozen=True)
@@ -140,8 +150,12 @@ def snapshot(event: dict[str, Any]) -> Snapshot:
     return Snapshot(event["value_micro"], event["state"])
 
 
+def without_name(event: dict[str, Any]) -> dict[str, Any]:
+    return {name: value for name, value in event.items() if name != "event"}
+
+
 def transfer(event: dict[str, Any]) -> Transfer:
-    fields = {name: value for name, value in event.items() if name != "event"}
+    fields = without_name(event)
     if fields["first_byte"] < 0:
         fields["first_byte"] = None
     return Transfer(**fields)
@@ -176,9 +190,9 @@ def crash(code: int) -> str:
     return f"The program ended with {signal.Signals(-code).name if code < 0 else f'the exit code {code}'}"
 
 
-def scenarios(program: Path) -> tuple[Scenario, ...]:
-    listed = events(checked([str(program), "--list"]))
-    return tuple(Scenario(**{name: value for name, value in event.items() if name != "event"}) for event in listed)
+def listing(program: Path) -> Listing:
+    built, *scenarios = map(without_name, events(checked([str(program), "--list"])))
+    return Listing(**built, scenarios=tuple(Scenario(**scenario) for scenario in scenarios))
 
 
 def run(program: Path, scenario: str, fail: int | None = None, *, detached: bool = False) -> Run:
