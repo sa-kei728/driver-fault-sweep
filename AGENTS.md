@@ -4,7 +4,7 @@
 
 ## Project
 
-driver-fault-sweep fails the bus transfers of a Zephyr device driver one at a time, and judges how the driver reports the error and recovers. It runs without a board, on `native_sim` of Zephyr v4.5.1. The first version (v0.1) covers the unmodified P3T1755 driver on I2C. All parts of v0.1 are there, but it is not released: the user decides whether it is complete. Start from `docs/requirements.md`.
+driver-fault-sweep fails the bus transfers of a Zephyr device driver one at a time, and judges how the driver reports the error and recovers. It runs without a board, on `native_sim` of Zephyr v4.5.1. The first version (v0.1) covers the unmodified P3T1755 driver on I2C. The user has accepted v0.1 as complete, but it is not released. Start from `docs/requirements.md`.
 
 Keep everything here fit for a public repository, also in commits, issues, and pull requests: no personal data, no information about an employer, no names of private projects, and no links that only the owner can open.
 

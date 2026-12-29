@@ -33,6 +33,7 @@ class Judge(unittest.TestCase):
             ("the check fails", dataclasses.replace(GOOD, checked=Checked(-1, 3)), [PASSED, FAILED, PASSED]),
             ("an old value", dataclasses.replace(GOOD, checked=Checked(0, 2)), [PASSED, FAILED, PASSED]),
             ("another state", dataclasses.replace(GOOD, retried=Retried(0, 6)), [PASSED, FAILED, PASSED]),
+            ("an error again", dataclasses.replace(GOOD, retried=Retried(-1, 7)), [PASSED, FAILED, PASSED]),
             ("just in time", operated(longer=LONGER_MS), [PASSED, PASSED, PASSED]),
             ("too late", operated(longer=LONGER_MS + 1), [PASSED, PASSED, FAILED]),
         ):
