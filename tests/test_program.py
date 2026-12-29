@@ -8,22 +8,45 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from driver_fault_sweep.program import Ending, ProgramError, Run, Snapshot, Transfer, Unfinished, parse
+from driver_fault_sweep.program import (
+    Checked,
+    Ending,
+    Operated,
+    ProgramError,
+    Retried,
+    Run,
+    Snapshot,
+    Transfer,
+    Unfinished,
+    parse,
+)
 
 PREPARED = '@ {"event":"prepared","value_micro":20000000,"state":1}\n'
 TRANSFER = '@ {"event":"transfer","number":1,"address":73,"direction":"read","first_byte":-1,"length":2,"result":-5}\n'
-OPERATED = '@ {"event":"operated","result":-5,"value_micro":20000000,"state":1}\n'
+OPERATED = '@ {"event":"operated","result":-5,"duration_ms":30,"value_micro":20000000,"state":1}\n'
+RETRIED = '@ {"event":"retried","result":0,"state":3}\n'
+CHECKED = '@ {"event":"checked","result":0,"value_micro":40000000}\n'
 DOCUMENTS = ["docs/interfaces/program.md", "docs/ja/interfaces/program.md"]
 
 
 class Parse(unittest.TestCase):
     def test_reads_a_run_between_other_lines(self) -> None:
         same = Snapshot(20_000_000, 1)
-        run = Run(same, (Transfer(1, 73, "read", None, 2, -5),), -5, same)
-        self.assertEqual(parse(f"a message\n{PREPARED}{TRANSFER}another\n{OPERATED}"), run)
+        failed = (Transfer(1, 73, "read", None, 2, -5),)
+        run = Run(same, failed, Operated(-5, 30, same), Retried(0, 3), Checked(0, 40_000_000))
+        self.assertEqual(parse(f"a message\n{PREPARED}{TRANSFER}another\n{OPERATED}{RETRIED}{CHECKED}"), run)
 
-    def test_refuses_a_run_that_is_not_whole(self) -> None:
-        for output in ("", PREPARED, PREPARED + TRANSFER, TRANSFER + OPERATED, PREPARED + OPERATED + TRANSFER):
+    def test_reads_what_was_over_when_a_run_ended_early(self) -> None:
+        same = Snapshot(20_000_000, 1)
+        self.assertEqual(parse(""), Run())
+        self.assertEqual(parse(PREPARED), Run(same))
+        self.assertEqual(parse(PREPARED + OPERATED), Run(same, operated=Operated(-5, 30, same)))
+
+    def test_leaves_out_the_place_that_zephyr_names_in_a_panic(self) -> None:
+        self.assertEqual(parse(f"{PREPARED}@ drivers/sensor/p3t1755.c:106\n"), Run(Snapshot(20_000_000, 1)))
+
+    def test_refuses_events_in_a_wrong_order(self) -> None:
+        for output in (TRANSFER + OPERATED, PREPARED + OPERATED + TRANSFER, PREPARED + CHECKED, OPERATED + OPERATED):
             with self.subTest(output=output), self.assertRaises(ProgramError):
                 parse(output)
 
@@ -31,7 +54,7 @@ class Parse(unittest.TestCase):
 class Stopped(unittest.TestCase):
     def test_keeps_the_transfers_that_were_over(self) -> None:
         stop = Unfinished(Ending.KILLED, "too slow", PREPARED + TRANSFER + TRANSFER[:30])
-        self.assertEqual(stop.transfers, (Transfer(1, 73, "read", None, 2, -5),))
+        self.assertEqual(stop.run.transfers, (Transfer(1, 73, "read", None, 2, -5),))
         self.assertTrue(str(stop).startswith("too slow\n"))
 
 

@@ -1,0 +1,11 @@
+The driver returns no error when the write of the configuration fails in a resume.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -215,6 +215,7 @@
+ 		ret = config->ops.write(dev, P3T1755_CONFIG_REG, &data->config_reg, 1);
+ 		if (ret != 0) {
+ 			LOG_ERR("Configuration write failed: %d", ret);
++			ret = 0;
+ 			goto put_and_ret;
+ 		}
+ 	}

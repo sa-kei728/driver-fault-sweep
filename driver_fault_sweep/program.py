@@ -6,6 +6,7 @@ docs/interfaces/program.md describes the options and the output of the program.
 from __future__ import annotations
 
 import json
+import re
 import signal
 import subprocess
 from collections.abc import Mapping
@@ -16,12 +17,15 @@ from typing import Any
 
 SOURCE = Path(__file__).resolve().parent.parent / "app"
 BOARD = "native_sim/native/64"
-# Everything else in the output is for people, such as a message of Zephyr.
+# Everything else in the output is for people. Zephyr starts a line with "@ " too when it panics, so the brace counts.
 MARK = "@ "
+EVENT = MARK + "{"
 # Seconds of real time. A driver in an endless loop stops the time of the simulation, so only this ends it.
 TIME_LIMIT = 5
 # What the program returns for an option that is missing or wrong.
 EXIT_USAGE = 2
+# The order of the events in one run. A program that ends early leaves out the last ones.
+ORDER = re.compile(r"(prepared (transfer )*(operated (retried )?(checked )?)?)?")
 
 
 class ProgramError(Exception):
@@ -50,18 +54,51 @@ class Snapshot:
 
 @dataclass(frozen=True)
 class Scenario:
-    """What the driver gives after the operation, in millionths, if nothing fails and the driver is right."""
+    """What the driver gives, in millionths, after the operation and after the check, if nothing fails and it is right.
+
+    An operation that restores the state is done again after an error, and has to leave the same state as without one.
+    """
 
     name: str
     expected_micro: int
+    restores_state: bool
+    checked_micro: int
+
+
+@dataclass(frozen=True)
+class Operated:
+    """The operation is over. The duration is in the time of the simulation."""
+
+    result: int
+    duration_ms: int
+    after: Snapshot
+
+
+@dataclass(frozen=True)
+class Retried:
+    """The operation was done again, and no transfer failed."""
+
+    result: int
+    state: int
+
+
+@dataclass(frozen=True)
+class Checked:
+    """A reading after all of this, of another value than before."""
+
+    result: int
+    value_micro: int
 
 
 @dataclass(frozen=True)
 class Run:
-    before: Snapshot
-    transfers: tuple[Transfer, ...]
-    result: int
-    after: Snapshot
+    """What the program reported. Without a step, it ended before that step was over, or did not need to try again."""
+
+    before: Snapshot | None = None
+    transfers: tuple[Transfer, ...] = ()
+    operated: Operated | None = None
+    retried: Retried | None = None
+    checked: Checked | None = None
 
 
 class Ending(Enum):
@@ -72,12 +109,12 @@ class Ending(Enum):
 
 
 class Unfinished(ProgramError):
-    """The program ended before the scenario did. The transfers are the ones that were over by then."""
+    """The program ended before the scenario did. The run has what was over by then."""
 
     def __init__(self, ending: Ending, reason: str, output: str) -> None:
         super().__init__(f"{reason}\n{output}".rstrip())
         self.ending = ending
-        self.transfers = tuple(transfer(event) for event in events(output) if event["event"] == "transfer")
+        self.run = parse(output)
 
 
 def checked(command: list[str], environment: Mapping[str, str] | None = None) -> str:
@@ -113,16 +150,25 @@ def transfer(event: dict[str, Any]) -> Transfer:
 def events(output: str) -> list[dict[str, Any]]:
     """Leaves out a last line without its end, which a program leaves that is stopped while it writes."""
     lines = output.split("\n")[:-1]
-    return [json.loads(line[len(MARK) :]) for line in lines if line.startswith(MARK)]
+    return [json.loads(line[len(MARK) :]) for line in lines if line.startswith(EVENT)]
 
 
 def parse(output: str) -> Run:
+    """Reads a run that may have ended early."""
     found = events(output)
-    names = [event["event"] for event in found]
-    if names != ["prepared", *["transfer"] * (len(names) - 2), "operated"]:
-        raise ProgramError(f"The program did not report a whole run, but {names}:\n{output}")
-    before, *transfers, after = found
-    return Run(snapshot(before), tuple(transfer(event) for event in transfers), after["result"], snapshot(after))
+    names = "".join(f"{event['event']} " for event in found)
+    if not ORDER.fullmatch(names):
+        raise ProgramError(f"The program reported its events in a wrong order, {names}:\n{output}")
+    # Only a transfer can be there more than once.
+    steps = {event["event"]: event for event in found}
+    before, operated, retried, checked = (steps.get(name) for name in ("prepared", "operated", "retried", "checked"))
+    return Run(
+        snapshot(before) if before else None,
+        tuple(transfer(event) for event in found if event["event"] == "transfer"),
+        Operated(operated["result"], operated["duration_ms"], snapshot(operated)) if operated else None,
+        Retried(retried["result"], retried["state"]) if retried else None,
+        Checked(checked["result"], checked["value_micro"]) if checked else None,
+    )
 
 
 def crash(code: int) -> str:
@@ -132,7 +178,7 @@ def crash(code: int) -> str:
 
 def scenarios(program: Path) -> tuple[Scenario, ...]:
     listed = events(checked([str(program), "--list"]))
-    return tuple(Scenario(event["name"], event["expected_micro"]) for event in listed)
+    return tuple(Scenario(**{name: value for name, value in event.items() if name != "event"}) for event in listed)
 
 
 def run(program: Path, scenario: str, fail: int | None = None, *, detached: bool = False) -> Run:
@@ -157,4 +203,7 @@ def run(program: Path, scenario: str, fail: int | None = None, *, detached: bool
         raise ProgramError(f"{' '.join(command)}\nended with {EXIT_USAGE}\n{output}")
     if process.returncode:
         raise Unfinished(Ending.CRASHED, crash(process.returncode), output)
-    return parse(output)
+    done = parse(output)
+    if done.checked is None:
+        raise ProgramError(f"The program did not report a whole run:\n{output}")
+    return done

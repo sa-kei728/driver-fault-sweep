@@ -1,0 +1,29 @@
+The driver gives its old value, and no error, after the read of the temperature has failed once.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -84,12 +84,17 @@
+ 	const struct p3t1755_config *config = dev->config;
+ 	struct p3t1755_data *data = dev->data;
+ 	uint8_t raw_temp[2] = {0};
++	static bool broken;
+ 	int ret;
+ 	int put_ret;
+ 
+ 	if (chan != SENSOR_CHAN_ALL && chan != SENSOR_CHAN_AMBIENT_TEMP) {
+ 		LOG_ERR("Invalid channel provided");
+ 		return -ENOTSUP;
++	}
++
++	if (broken) {
++		return 0;
+ 	}
+ 
+ 	ret = config->ops.get(dev);
+@@ -112,6 +117,7 @@
+ 	ret = config->ops.read(dev, P3T1755_TEMPERATURE_REG, raw_temp, 2);
+ 	if (ret != 0) {
+ 		LOG_ERR("Temperature read failed: %d", ret);
++		broken = true;
+ 	}
+ 
+ put_and_return:

@@ -64,8 +64,10 @@ static void stop_for_usage(const char *problem)
 static void list_scenarios(void)
 {
 	for (size_t i = 0; i < scenario_count; i++) {
-		printk("@ {\"event\":\"scenario\",\"name\":\"%s\",\"expected_micro\":%lld}\n", scenarios[i].name,
-		       scenarios[i].expected_micro);
+		printk("@ {\"event\":\"scenario\",\"name\":\"%s\",\"expected_micro\":%lld,\"restores_state\":%s,"
+		       "\"checked_micro\":%lld}\n",
+		       scenarios[i].name, scenarios[i].expected_micro, scenarios[i].restores_state ? "true" : "false",
+		       scenarios[i].checked_micro);
 	}
 }
 
@@ -98,9 +100,25 @@ static void report_transfer(const struct i2c_fault_transfer *transfer)
 	       transfer->length, transfer->result);
 }
 
+/* What an application does next. No transfer fails any more, so a driver that has recovered works here. */
+static void go_on(const struct scenario *scenario, int operated)
+{
+	int result;
+
+	if (scenario->restores_state && operated != 0) {
+		result = scenario->operate(scenario->emul);
+		printk("@ {\"event\":\"retried\",\"result\":%d,\"state\":%u}\n", result,
+		       scenario->state(scenario->emul));
+	}
+	result = scenario->check(scenario->emul);
+	printk("@ {\"event\":\"checked\",\"result\":%d,\"value_micro\":%lld}\n", result, current_value(scenario));
+}
+
 int main(void)
 {
 	const struct scenario *scenario;
+	int64_t started;
+	int64_t duration;
 	int result;
 
 	if (list) {
@@ -132,9 +150,12 @@ int main(void)
 		i2c_fault_attach(scenario->emul, fail_number == NOT_GIVEN ? I2C_FAULT_NONE : fail_number,
 				 report_transfer);
 	}
+	started = k_uptime_get();
 	result = scenario->operate(scenario->emul);
+	duration = k_uptime_get() - started;
 	i2c_fault_detach(scenario->emul);
-	printk("@ {\"event\":\"operated\",\"result\":%d,\"value_micro\":%lld,\"state\":%u}\n", result,
-	       current_value(scenario), scenario->state(scenario->emul));
+	printk("@ {\"event\":\"operated\",\"result\":%d,\"duration_ms\":%lld,\"value_micro\":%lld,\"state\":%u}\n",
+	       result, duration, current_value(scenario), scenario->state(scenario->emul));
+	go_on(scenario, result);
 	nsi_exit(0);
 }

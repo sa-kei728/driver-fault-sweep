@@ -31,7 +31,7 @@ class Sweep(unittest.TestCase):
         expected = [("SC-1", 1), ("SC-2", 1), ("SC-2", 2), ("SC-4", 1), ("SC-4", 2)]
         self.assertEqual(tried, [(*pair, Outcome.FINISHED) for pair in expected])
         for pair in pairs(self.results):
-            failed = [transfer.number for transfer in pair.transfers if transfer.result == -errno.EIO]
+            failed = [transfer.number for transfer in pair.run.transfers if transfer.result == -errno.EIO]
             self.assertEqual(failed, [pair.number])
 
     # Covers: F02-2
@@ -56,13 +56,13 @@ class Sweep(unittest.TestCase):
             with self.subTest(broken_driver=broken_driver):
                 broken = program(broken_driver)
                 results = pairs(sweep(broken, scenarios(broken)))
-                hit = [pair for pair in results if pair.run is None]
+                hit = [pair for pair in results if pair.outcome is not Outcome.FINISHED]
                 self.assertEqual([(pair.scenario, pair.number, pair.outcome) for pair in hit], [("SC-2", 1, outcome)])
                 self.assertIn(reason, hit[0].reason)
                 # The failed transfer is in the record, although the program did not end by itself.
-                self.assertEqual([transfer.result for transfer in hit[0].transfers], [-errno.EIO])
+                self.assertEqual([transfer.result for transfer in hit[0].run.transfers], [-errno.EIO])
                 others = [pair for pair in pairs(self.results) if (pair.scenario, pair.number) != ("SC-2", 1)]
-                self.assertEqual([pair for pair in results if pair.run], others)
+                self.assertEqual([pair for pair in results if pair.outcome is Outcome.FINISHED], others)
 
     # Covers: F02-5
     def test_a_scenario_that_is_wrong_without_a_fault_is_not_swept(self) -> None:

@@ -3,6 +3,7 @@
 #ifndef SCENARIO_H_
 #define SCENARIO_H_
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -22,6 +23,15 @@ struct scenario {
 	uint32_t (*state)(const struct emul *emul);
 	/* What value() gives after the operation, when no transfer fails and the driver is right. */
 	int64_t expected_micro;
+	/*
+	 * The operation puts the settings of the device back. After an error it is done again, and what
+	 * state() gives in the end has to be the same as without a failed transfer.
+	 */
+	bool restores_state;
+	/* Gives the device another value and reads it, as an application does after the operation. */
+	int (*check)(const struct emul *emul);
+	/* What value() gives after check(), when the driver works. */
+	int64_t checked_micro;
 };
 
 extern const struct scenario scenarios[];

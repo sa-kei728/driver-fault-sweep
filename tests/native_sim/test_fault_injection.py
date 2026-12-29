@@ -4,13 +4,14 @@ These tests build a program for native_sim, so they need Ubuntu and Zephyr:
   python3 scripts/zephyr.py tool-tests
 """
 
+import dataclasses
 import errno
 import os
 import subprocess
 import unittest
 from pathlib import Path
 
-from programs import program
+from programs import operated, program
 
 from driver_fault_sweep.program import ProgramError, Transfer, run
 
@@ -30,7 +31,7 @@ class FaultInjection(unittest.TestCase):
     def test_only_the_chosen_transfer_fails(self) -> None:
         done = run(self.program, "SC-2", fail=2)
         self.assertEqual([transfer.result for transfer in done.transfers], [0, -errno.EIO])
-        self.assertEqual(done.result, -errno.EIO)
+        self.assertEqual(operated(done).result, -errno.EIO)
 
         done = run(self.program, "SC-2", fail=1)
         self.assertEqual([transfer.result for transfer in done.transfers], [-errno.EIO])
@@ -39,8 +40,8 @@ class FaultInjection(unittest.TestCase):
     def test_without_a_fault_the_driver_sees_what_the_emulator_returns(self) -> None:
         recorded = run(self.program, "SC-2")
         detached = run(self.program, "SC-2", detached=True)
-        self.assertEqual((recorded.result, recorded.after), (detached.result, detached.after))
-        self.assertEqual((detached.result, detached.after.value_micro), (0, 30_000_000))
+        self.assertEqual(dataclasses.replace(recorded, transfers=()), detached)
+        self.assertEqual((operated(detached).result, operated(detached).after.value_micro), (0, 30_000_000))
         # Otherwise both runs would be the same, and the comparison would show nothing.
         self.assertEqual((len(recorded.transfers), len(detached.transfers)), (2, 0))
 
@@ -48,11 +49,11 @@ class FaultInjection(unittest.TestCase):
     def test_a_failed_transfer_does_not_reach_the_emulator(self) -> None:
         failed = run(self.program, "SC-4", fail=2)
         self.assertEqual([transfer.result for transfer in failed.transfers], [0, -errno.EIO])
-        self.assertEqual(failed.after.state, failed.before.state)
+        self.assertEqual(operated(failed).after, failed.before)
         # The same write changes the register when it is not failed.
         passed = run(self.program, "SC-4")
-        self.assertEqual(passed.result, 0)
-        self.assertNotEqual(passed.after.state, passed.before.state)
+        self.assertEqual(operated(passed).result, 0)
+        self.assertNotEqual(operated(passed).after, passed.before)
 
     # Covers: F01-4
     def test_the_source_of_zephyr_stays_unchanged(self) -> None:

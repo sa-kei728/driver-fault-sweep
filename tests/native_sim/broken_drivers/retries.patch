@@ -1,0 +1,11 @@
+The driver tries once more when the read of the temperature fails.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -112,6 +112,7 @@
+ 	ret = config->ops.read(dev, P3T1755_TEMPERATURE_REG, raw_temp, 2);
+ 	if (ret != 0) {
+ 		LOG_ERR("Temperature read failed: %d", ret);
++		ret = config->ops.read(dev, P3T1755_TEMPERATURE_REG, raw_temp, 2);
+ 	}
+ 
+ put_and_return:

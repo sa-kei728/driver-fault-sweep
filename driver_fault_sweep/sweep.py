@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from driver_fault_sweep.program import Ending, Run, Scenario, Transfer, Unfinished, run
+from driver_fault_sweep.program import Ending, Run, Scenario, Unfinished, run
 
 
 class Outcome(Enum):
@@ -34,13 +34,12 @@ class Status(Enum):
 
 @dataclass(frozen=True)
 class Pair:
-    """One scenario with one transfer that fails. There is a run only if the program came to its end."""
+    """One scenario with one transfer that fails. The run ends early if the program was killed or crashed."""
 
     scenario: str
     number: int
     outcome: Outcome
-    transfers: tuple[Transfer, ...]
-    run: Run | None
+    run: Run
     reason: str = ""
 
 
@@ -62,21 +61,29 @@ def try_pair(program: Path, scenario: str, number: int) -> Pair:
     try:
         done = run(program, scenario, fail=number)
     except Unfinished as stop:
-        pair = Pair(scenario, number, OUTCOMES[stop.ending], stop.transfers, None, str(stop))
+        pair = Pair(scenario, number, OUTCOMES[stop.ending], stop.run, str(stop))
     else:
-        pair = Pair(scenario, number, Outcome.FINISHED, done.transfers, done)
-    if any(transfer.number == number for transfer in pair.transfers):
+        pair = Pair(scenario, number, Outcome.FINISHED, done)
+    if any(transfer.number == number for transfer in pair.run.transfers):
         return pair
     reason = f"The operation ended before transfer {number}. {pair.reason}".rstrip()
-    return Pair(scenario, number, Outcome.NOT_FAILED, pair.transfers, pair.run, reason)
+    return Pair(scenario, number, Outcome.NOT_FAILED, pair.run, reason)
 
 
 def problem(baseline: Run, scenario: Scenario) -> str:
     """What is wrong with a run in which nothing failed, or nothing."""
-    if baseline.result:
-        return f"Without a fault, the operation returned {baseline.result}"
-    if baseline.after.value_micro != scenario.expected_micro:
-        return f"Without a fault, the driver gave {baseline.after.value_micro}, not {scenario.expected_micro}"
+    operated, checked = baseline.operated, baseline.checked
+    if operated is None or checked is None:
+        return "Without a fault, the program did not come to its end"
+    steps = (
+        ("operation", operated.result, operated.after.value_micro, scenario.expected_micro),
+        ("reading after it", checked.result, checked.value_micro, scenario.checked_micro),
+    )
+    for step, result, value, expected in steps:
+        if result:
+            return f"Without a fault, the {step} returned {result}"
+        if value != expected:
+            return f"Without a fault, the driver gave {value}, not {expected}, after the {step}"
     return ""
 
 
