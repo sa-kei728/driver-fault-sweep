@@ -31,7 +31,7 @@ python3 scripts/zephyr.py handwritten-tests
 ビルドしたものは `build/` に入ります。別の場所に置くときは `--output <フォルダ>` を付けます。次のどれかが成り立たないと、終了コード1で終わります。
 
 - `native_sim/native/64` でちょうど11件のテストが動き、すべて合格した。
-- Zephyrの版がv4.5.1である。
+- Zephyrのバージョンがv4.5.1である。
 - `git status` で見て、Zephyrのソースに変更がない。
 
 GitHub Actionsも、同じ2つのコマンドを動かします(`.github/workflows/zephyr.yml`)。
