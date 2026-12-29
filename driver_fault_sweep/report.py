@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Any
 
+from driver_fault_sweep.devices import Device
 from driver_fault_sweep.exemptions import Exemption
 from driver_fault_sweep.judgement import Item, Judged, Judgement, Verdict
 from driver_fault_sweep.program import Listing, describe
@@ -21,7 +22,9 @@ EXIT_FAILED = 1
 EXIT_NOT_TESTED = 2
 
 HEAD = ("Scenario", "k", "Failed transfer", "Returned", "Error return", "Recovery", "Time", "Reason")
+DEVICE_HEAD = ("Device", "Address", "Scenarios")
 NOTHING = "-"
+NOT_SUPPORTED = "not supported"
 
 
 class Overall(Enum):
@@ -35,9 +38,10 @@ class Overall(Enum):
 
 @dataclass(frozen=True)
 class Report:
-    """The scenarios that were tried, with the judgements of their pairs."""
+    """The scenarios that were tried, with the judgements of their pairs, and all devices, tried or not."""
 
     listing: Listing
+    devices: tuple[Device, ...]
     results: tuple[Result, ...]
     judged: tuple[Judged, ...]
     exemptions: tuple[Exemption, ...] = ()
@@ -45,7 +49,11 @@ class Report:
     def pairs(self, scenario: str) -> tuple[Judged, ...]:
         return tuple(judged for judged in self.judged if judged.pair.scenario == scenario)
 
-    def devices(self) -> dict[str, str]:
+    def scenarios_of(self, device: Device) -> list[str]:
+        """All scenarios that there are, also when only one of them was tried."""
+        return [scenario.name for scenario in self.listing.scenarios if scenario.device == device.name]
+
+    def devices_tried(self) -> dict[str, str]:
         """The device of each scenario that was tried."""
         tried = {result.scenario for result in self.results}
         return {scenario.name: scenario.device for scenario in self.listing.scenarios if scenario.name in tried}
@@ -116,6 +124,11 @@ def rows(report: Report) -> Iterator[tuple[str, ...]]:
             yield (result.scenario, NOTHING, text, *[NOTHING] * (1 + len(Item)), first_line(result.reason))
 
 
+def device_rows(report: Report) -> Iterator[tuple[str, ...]]:
+    for device in report.devices:
+        yield (device.name, f"0x{device.address:02x}", ", ".join(report.scenarios_of(device)) or NOT_SUPPORTED)
+
+
 def aligned(lines: Iterable[tuple[str, ...]]) -> Iterator[str]:
     lines = list(lines)
     widths = [max(map(len, column)) for column in zip(*lines)]
@@ -135,15 +148,17 @@ def exemption_lines(report: Report) -> Iterator[str]:
 
 def table(report: Report) -> str:
     listing = report.listing
-    devices = ", ".join(sorted(set(report.devices().values())))
+    tried = ", ".join(sorted(set(report.devices_tried().values())))
     counts = Counter(overall(judged) for judged in report.judged)
     not_ready = sum(result.status is Status.NOT_READY for result in report.results)
     summary = (
         f"Pairs: {len(report.judged)}, of which {counts[Overall.PASSED]} passed, {counts[Overall.FAILED]} failed, "
         f"{counts[Overall.TEST_ERROR]} test errors. Scenarios not ready: {not_ready}"
     )
-    title = f"{devices} on {listing.board}, Zephyr {listing.zephyr}"
-    return "\n".join((title, "", *aligned((HEAD, *rows(report))), "", summary, *exemption_lines(report)))
+    title = f"{tried} on {listing.board}, Zephyr {listing.zephyr}"
+    parts = (aligned((DEVICE_HEAD, *device_rows(report))), aligned((HEAD, *rows(report))))
+    lines = (line for part in parts for line in ("", *part))
+    return "\n".join((title, *lines, "", summary, *exemption_lines(report)))
 
 
 def judgement_as_json(judgement: Judgement) -> dict[str, str]:
@@ -163,13 +178,17 @@ def pair_as_json(judged: Judged) -> dict[str, Any]:
     }
 
 
+def device_as_json(report: Report, device: Device) -> dict[str, Any]:
+    return {**asdict(device), "scenarios": report.scenarios_of(device)}
+
+
 def exemption_as_json(exemption: Exemption, used: bool) -> dict[str, Any]:
     return {**asdict(exemption), "item": exemption.item.name.lower(), "used": used}
 
 
 def as_json(report: Report) -> dict[str, Any]:
     """Everything that the table shows, and the record of each run."""
-    devices = report.devices()
+    devices = report.devices_tried()
     scenarios = [
         {
             "name": result.scenario,
@@ -184,6 +203,7 @@ def as_json(report: Report) -> dict[str, Any]:
     return {
         "zephyr": report.listing.zephyr,
         "board": report.listing.board,
+        "devices": [device_as_json(report, device) for device in report.devices],
         "scenarios": scenarios,
         "exemptions": [exemption_as_json(exemption, used) for exemption, used in report.exemptions_used().items()],
     }

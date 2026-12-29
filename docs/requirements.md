@@ -157,9 +157,9 @@ IDは一度付けたら変更も再利用もしません。取りやめた要求
 | F04-3 | すべて合格なら0、不合格が1件あれば1、準備エラーがあれば2で終わる。不合格と準備エラーの両方があるときは2にする | REQ-028 |  | あり |
 | F04-4 | 表とJSONの両方に、Zephyrのバージョン、ボード名、部品名が出る | REQ-029 |  | あり |
 | F04-5 | SC-2のk=2だけを指定すると1組だけを試し、判定が総当たりのときと同じになる | REQ-030 |  | あり |
-| F05-1 | P3T1755を2個つないだ構成で、0x48と0x49の2つが一覧に出る | REQ-031 | ○ | まだ |
-| F05-2 | シナリオのないI2C部品を1つ足すと「未対応」と出て、P3T1755の結果は変わらない | REQ-032 |  | まだ |
-| F05-3 | ビルド結果のデバイスツリーのファイルを消すと、理由を示し、終了コード2で終わる | REQ-033 |  | まだ |
+| F05-1 | P3T1755を2個つないだ構成で、0x48と0x49の2つが一覧に出る | REQ-031 | ○ | あり |
+| F05-2 | シナリオのないI2C部品を1つ足すと「未対応」と出て、P3T1755の結果は変わらない | REQ-032 |  | あり |
+| F05-3 | ビルド結果のデバイスツリーのファイルを消すと、理由を示し、終了コード2で終わる | REQ-033 |  | あり |
 | F06-1 | 手引きのとおりに用意したUbuntu 24.04で、1つのコマンドを実行すると結果の表が出る | REQ-034 |  | まだ |
 | F06-2 | CIの設定が手元と同じコマンドを呼び、組ごとの判定が手元と一致する | REQ-035 |  | まだ |
 | F06-3 | 環境を用意した後は、`sudo`も基板もなしで、試験が最後まで終わる | REQ-036 |  | まだ |
@@ -222,13 +222,13 @@ v0.1では作りませんが、次の3つを妨げない作りにします。
 | 無限ループに入ると、SIGTERMを1回送っても終わらなかった | 強制終了にはSIGKILLを使う |
 | 12ミリ秒の待ちが、シミュレーター内では30ミリ秒になった | 時間の刻みが10ミリ秒なので、上限に余裕を持たせる |
 | 5組と、失敗なしの4回を合わせて、0.1秒未満で終わった | 1組ごとに別のプロセスで動かしても遅くならない |
-| `edt.pickle`を読むには、同じバージョンのZephyrに付属するPythonモジュールが要る | 読み取りを1か所にまとめ、読めないときは理由を示す |
+| デバイスツリー(`zephyr.dts`)を読むには、Zephyrに付属するPythonモジュール(`dtlib`)が要る | 読み取りを1か所にまとめ、読めないときは理由を示す |
 
 **まだ確かめていないこと:** 32ビット版。上の表のうち、手書きのテストについての3行のほかは、`west`を使わない試作の環境で分かったことです。
 
 ## Issueの分け方
 
-この順に分けます。1番は[#3](https://github.com/sa-kei728/driver-fault-sweep/issues/3)、2番は[#4](https://github.com/sa-kei728/driver-fault-sweep/issues/4)、3番は[#7](https://github.com/sa-kei728/driver-fault-sweep/issues/7)、4番は[#12](https://github.com/sa-kei728/driver-fault-sweep/issues/12)、5番は[#14](https://github.com/sa-kei728/driver-fault-sweep/issues/14)、6番は[#18](https://github.com/sa-kei728/driver-fault-sweep/issues/18)、7番は[#16](https://github.com/sa-kei728/driver-fault-sweep/issues/16)です。6番の完了の条件が7番の結果を使うので、7番を6番より先に行います。残りは、まだ作っていません。機能仕様は、機能を作るIssueで一緒に書きます。
+この順に分けます。1番は[#3](https://github.com/sa-kei728/driver-fault-sweep/issues/3)、2番は[#4](https://github.com/sa-kei728/driver-fault-sweep/issues/4)、3番は[#7](https://github.com/sa-kei728/driver-fault-sweep/issues/7)、4番は[#12](https://github.com/sa-kei728/driver-fault-sweep/issues/12)、5番は[#14](https://github.com/sa-kei728/driver-fault-sweep/issues/14)、6番は[#18](https://github.com/sa-kei728/driver-fault-sweep/issues/18)、7番は[#16](https://github.com/sa-kei728/driver-fault-sweep/issues/16)、8番は[#20](https://github.com/sa-kei728/driver-fault-sweep/issues/20)です。6番の完了の条件が7番の結果を使うので、7番を6番より先に行います。残りは、まだ作っていません。機能仕様は、機能を作るIssueで一緒に書きます。
 
 | 順番 | Issue | 完了の条件 |
 | --- | --- | --- |

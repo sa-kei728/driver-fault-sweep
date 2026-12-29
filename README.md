@@ -12,7 +12,7 @@ Drivers are hard to test for a failed transfer: a real board rarely fails at the
 2. **Recovery:** the next normal read returns the right value.
 3. **Time:** the operation ended within a set time.
 
-**Status:** the tool is not complete. It can fail each transfer of an operation in turn, judge the three points, leave out what the driver does on purpose, and show the results, but you have to build the program that runs the driver first. A list of the devices and one command for all of it come next. The first version (v0.1) covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1.
+**Status:** the tool is not complete. It can fail each transfer of an operation in turn, judge the three points, leave out what the driver does on purpose, list the devices, and show the results, but you have to build the program that runs the driver first. One command for all of it comes next. The first version (v0.1) covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1.
 
 ## Getting Started
 
