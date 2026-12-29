@@ -12,6 +12,7 @@ Agents read `AGENTS.md` every time, so a rule that they must follow is there too
 |---|---|
 | Keep each change small. Run the checks before you call it done, and say what was not checked | [AGENTS.md](../AGENTS.md) |
 | Ask and notify the user only for four kinds of things, and write the answer down as a rule | [What to ask the user](#what-to-ask-the-user) |
+| Write only in the repository of the session. Ask other repositories by an issue | [One session for each repository](#one-session-for-each-repository) |
 | Keep the record of the work in the issue, and not in the chat | [Record of the work](#record-of-the-work) |
 | Make an issue with a checklist before each release, and write its notes in English and Japanese | [Releases](#4-releases) |
 | Settle the concept first, and show one whole result before its parts are built | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md), step 0 |
@@ -38,7 +39,7 @@ The user wants the work to go on while they do not look. Each question and each 
 | Agreement on the requirements | What to build, for whom, and what is valuable. A change of what a requirement, an accepted decision, or a rule of work means. Show a whole result for a new direction |
 | Work that needs a person | A check with real hardware, a purchase, a login, and other things that no agent can do |
 | Checks before a release | The part of the [checklist](#4-releases) that a person does, and the agreement to tag and to publish |
-| The first time of something that you cannot decide alone | No rule and no earlier answer covers it, and a wrong guess is expensive or cannot be undone. Examples: settings on GitHub, administrator rights, installing something, spending money, writing to another repository of the user, and an update of a dependency |
+| The first time of something that you cannot decide alone | No rule and no earlier answer covers it, and a wrong guess is expensive or cannot be undone. Examples: settings on GitHub, administrator rights, installing something, spending money, writing anything but an issue to another repository of the user, and an update of a dependency |
 
 Go on without asking with everything else. Take the option that you recommend, and write what you decided and why into the issue, so that the user can undo it. This includes the next step, `agent:ready` and merges under the conditions below, and other work while the CI or a Worker runs. When you are not sure whether to ask, go on if the result can be undone, and ask if it cannot. Where this document or a skill tells you to ask, still ask.
 
@@ -49,10 +50,26 @@ Go on without asking with everything else. Take the option that you recommend, a
 - **Rework:** ask the Dispatcher for up to two reworks of the same pull request. Before the third, ask the user, and say why the first two were not enough.
 - **Merge:** you have read the whole difference, all checks have passed, and nothing in it belongs to the four kinds. Ask about a pull request of another person, and about an update of a dependency. Leave a pull request with `agent:chat` to the session that has it.
 - **A merge that publishes:** when a merge also publishes or deploys something, such as a website, ask the user once whether such merges need a question, and write the answer here. Until then, ask each time.
-- **The template:** opening a pull request there needs no question when a rule or a skill of this project asks for it. Merging it needs none either when it only brings in a rule that the user asked for in the conversation, you have read the whole difference, and all checks have passed. Ask before you merge any other pull request there.
+- **Other repositories of the user, also the template:** opening an issue there needs no question. Write nothing else there: [One session for each repository](#one-session-for-each-repository).
 - **Direction:** a user who lets you go on has not agreed to the direction. Stop and show a whole result as step 0 of [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) says, also when every single step went well.
 - **Waiting:** do not end your turn only to wait for the CI or a Worker while other work can go on. Look at the next steps, the open issues, and the reviews. Do not start work on files that an open pull request changes.
 - **Report:** say in your next reply what you labelled, merged, and decided. Suggest a next step only when you wait for the user, or when no work is left that you may do. Otherwise say that no answer is needed.
+
+### One session for each repository
+
+A session that works in several repositories follows the rules of only one of them, because only those are read by themselves. It also mixes up their states, and the user cannot see which project a question is about. So each repository has a session of its own, and that session is mainly the interface to the user.
+
+| Who | What they do |
+|---|---|
+| Claude Duet, if the user has it | Starts the sessions, brings each request to the right one, and collects the answers |
+| The session of a repository | Settles the requirements with the user, writes the issues, reviews and merges the pull requests, and prepares the releases |
+| An agent that implements issues by itself, such as one that the Agent Dispatcher started | Implements an issue |
+
+- **Write only in the repository of the session.** You may read others.
+- **When another repository of the user has to change, open one issue there,** and nothing else: no pull request, no merge, and no `agent:ready`. Look first for an issue about the same thing. Write it so that somebody who does not know this conversation can work on it: what is wrong or wanted, why, how to see that it is done, and whether the user asked for it. The session of that repository decides on it. In a public repository, do not name private projects. For projects of other people, see [below](#projects-of-other-people).
+- **Implement only what the other agent cannot do** where one implements the issues by itself, such as a change of the CI or a check on a real machine. In a repository without such an agent, the session implements the changes itself.
+- **Look at the pull requests that wait for a review first** when a session starts. Nobody else merges them.
+- **The agreement to tag and to publish comes from the user in the session itself,** and not through Duet or another session. A message from there is a request, and the rules of this repository hold for it.
 
 ### Issues of the Agent Dispatcher
 
@@ -94,13 +111,7 @@ is:open user:OWNER label:"user:todo"
 is:open user:OWNER label:"agent:chat","agent:ready"
 ```
 
-Create the labels once in each repository:
-
-```sh
-gh label create "agent:chat" --color 1D76DB --description "An agent in a chat session works on it"
-gh label create "needs:user" --color D93F0B --description "Waits for an answer of the user"
-gh label create "user:todo" --color FBCA04 --description "Only the user can do it, and it can wait"
-```
+The script for the [settings on GitHub](#8-settings-on-github) creates `agent:chat`, `needs:user`, and `user:todo` in a new repository.
 
 Every Friday at about 18:23 in Japan, GitHub Actions writes the open issues with `user:todo` into a comment of the issue `人の作業の一覧`, with the first line of each `人の作業:` comment. It writes nothing when there are none. The owner of the repository is assigned to that issue, so GitHub notifies them, also on a phone with the GitHub app. If an organization owns the repository, put the name of a person into `.github/workflows/user-todo.yml`. The schedule can stop like that of the [monthly inspection](#7-monthly-inspection).
 
@@ -196,19 +207,12 @@ The rulesets in the table of [settings](#8-settings-on-github) make GitHub enfor
 - Make the rulesets when the repository is new, before its first pull request is merged. Require a check of the CI as soon as there is one.
 - A ruleset knows a check only by its name. When a pull request renames or removes a required check, GitHub waits for the old name forever. Let the new check pass there first, then change the ruleset, and then merge. A check that is added is not required until you add it to the ruleset.
 - Never switch off or loosen a ruleset, and never add an exemption, to get a change merged. Repair what fails instead.
-- An agent changes a ruleset only when the user agreed to it in the conversation. Correct the table at the same time.
+- An agent changes a ruleset only when the user agreed to it in the conversation. Correct its file and the table at the same time.
 - Where the plan has no rulesets, such as for a private repository on the free plan, write that next to the table.
 - The checks may run only on pull requests, and not again on `main` after the merge. Then a branch must contain the newest `main` before it is merged, so that the checks have seen what `main` becomes. Let the ruleset require it, or look before each merge: `gh api "repos/{owner}/{repo}/compare/main...<branch>" --jq .behind_by` must print `0`. If it does not, run `gh pr update-branch <number>`, and wait for the checks.
 - When a slow check cannot find anything in a change, such as a test of the screens in a change of documents, leave out the steps of the job, and let the job pass. Do not leave out the whole workflow with a path filter: GitHub then waits for the required check forever. List the files that the check may ignore, and not the ones that it needs, so that a forgotten file runs the check.
 
-Compare the rulesets with the table after each change, and in the [monthly inspection](#7-monthly-inspection):
-
-```sh
-gh api 'repos/{owner}/{repo}/rulesets' --jq '.[].id' | while read -r id; do
-  gh api "repos/{owner}/{repo}/rulesets/$id" --jq '{name, enforcement, target, exempt: [.bypass_actors[]?.actor_type],
-    rules: [.rules[].type], checks: [.rules[].parameters.required_status_checks[]?.context]}'
-done
-```
+Compare the rulesets with their files after each change, and in the [monthly inspection](#7-monthly-inspection), with `python3 scripts/setup_github.py --check`.
 
 ## 3. What must not become public
 
@@ -266,10 +270,11 @@ gh workflow run inspection.yml
 
 ## 8. Settings on GitHub
 
-No file holds these settings, so this table does. Update it when you change one.
+A template does not copy these settings. [`.github/repository-settings.json`](../.github/repository-settings.json) and [`.github/rulesets/`](../.github/rulesets/) hold the values, and this table says why. When you change a setting on GitHub, correct its file and the table in the same change.
 
 | Setting | Value | Reason |
 |---|---|---|
+| Visibility | Public | Chosen when the repository is created, so it is not in the files. See [Public or private](#public-or-private) |
 | Ruleset for `main` | Pull request and checks required, no force push. Administrators are exempt: they can force push, push directly, and merge without the checks | No untested change by mistake, while an administrator can still repair the history |
 | Ruleset for the deletion of `main` | Nobody can delete it, administrators included | The history stays |
 | Ruleset for tags `v*` | No change, no deletion | See [Releases](#4-releases) |
@@ -279,10 +284,30 @@ No file holds these settings, so this table does. Update it when you change one.
 | Private vulnerability reporting | On | See [Support](#5-support) |
 | Default permission of GitHub Actions | Read only | Less damage if a workflow is taken over |
 | Wiki | Not used | See below |
+| Labels `agent:chat`, `needs:user`, `user:todo` | Exist | See [Who works on what](#who-works-on-what) |
 
-Some of them need a public repository or a paid plan. Write down which ones the project does without.
+Run the script once in a new repository. It needs GitHub CLI, signed in as an administrator, and Python 3.9 or newer. On Windows, write `py` instead of `python3`. If `py` is not found, install Python with `winget install --id Python.Python.3.13 --exact --source winget`, and open a new terminal. A `python` that only prints "Python" is a placeholder of Windows, and not Python.
 
-**State on December 29, 2026:** the settings of the table are not made yet. Until the rulesets exist, only this rule, and not GitHub, keeps direct pushes away from `main`. Make them before the first merge. On the free plan, they work only while the repository is public.
+```sh
+python3 scripts/setup_github.py          # show what would change, ask, and then do it
+python3 scripts/setup_github.py --check  # only compare, and change nothing
+```
+
+- It shows each change before it asks, and afterwards how everything is now. A second run changes nothing that is already right.
+- It turns the switches of the table on or off. It creates missing labels and rulesets, but never changes those that exist: it says what differs. Then correct GitHub, or the file.
+- Some settings need a public repository or a paid plan. The script marks them with `[not here]` and goes on. Write down which ones the project does without. When the repository becomes public, run the script again.
+- An agent may use `--check` at any time. It runs the script without it only when the user agreed, and then with `--yes`.
+- A ruleset can also be imported by hand: **Settings** > **Rules** > **Rulesets** > **New ruleset** > **Import a ruleset**, with a file from `.github/rulesets/`.
+
+**State on December 29, 2026:** all settings of the table are made, and `--check` finds no difference. The ruleset for `main` also forbids the deletion of `main`, which the ruleset of its own forbids for administrators too. The project does without none of the settings.
+
+### Public or private
+
+- **Make a new repository public.**
+- **Change it to private when it turns out that a license requires it,** such as the license of a part, a standard, or other material in the repository. This is a setting on GitHub, so the user agrees to it first.
+- Copies and forks that others made before the change stay with them. So [section 3](#3-what-must-not-become-public) holds from the first commit.
+
+`docs/template-usage.md` of the template has the steps from the first command to the start of the work, under "Create a repository".
 
 ## 9. Change a rule
 
@@ -294,7 +319,7 @@ When you add or change a rule, do this in one change:
 2. Correct the list here.
 3. Put what agents must follow every time into [AGENTS.md](../AGENTS.md), in short.
 4. Write down the reason, where the project records its decisions.
-5. If the rule fits every project, bring it to the template too, and only there. Each project [takes it in](#rules-from-the-template) from the template, so neither the rule nor its pull request names the projects that should get it. If a rule makes sense only in this project, say so to the user instead.
+5. If the rule fits every project, open an issue with it in the template too, and only there. The session of the template [writes the rule](#one-session-for-each-repository), and each project [takes it in](#rules-from-the-template) from there. So the issue does not name the projects that should get the rule. If a rule makes sense only in this project, say so to the user instead.
 
 When the same mistake happens twice, first look for a test or a setting that prevents it. More text comes second.
 
@@ -302,10 +327,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `d8e48c168a99eb347caee9bb8b71d98433fbcc6a4d1e89ca760817ebd0614a19`
+Taken in up to this commit of the template: `d3311e3ee2882cfa14e5d4f46385e0d92e5c3b30ae7a3e8729a6cbce20de48b9`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/d8e48c168a99eb347caee9bb8b71d98433fbcc6a4d1e89ca760817ebd0614a19...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/d3311e3ee2882cfa14e5d4f46385e0d92e5c3b30ae7a3e8729a6cbce20de48b9...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
