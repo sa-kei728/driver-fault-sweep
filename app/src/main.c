@@ -20,6 +20,7 @@
 static char *scenario_name;
 static int fail_number;
 static bool detached;
+static bool list;
 
 static void add_options(void)
 {
@@ -41,6 +42,11 @@ static void add_options(void)
 		 .type = 'b',
 		 .dest = &detached,
 		 .descript = "Neither record nor fail transfers"},
+		{.is_switch = true,
+		 .option = "list",
+		 .type = 'b',
+		 .dest = &list,
+		 .descript = "List the scenarios, and run none"},
 		ARG_TABLE_ENDMARKER,
 	};
 
@@ -53,6 +59,14 @@ static void stop_for_usage(const char *problem)
 {
 	printk("%s\n", problem);
 	nsi_exit(EXIT_USAGE);
+}
+
+static void list_scenarios(void)
+{
+	for (size_t i = 0; i < scenario_count; i++) {
+		printk("@ {\"event\":\"scenario\",\"name\":\"%s\",\"expected_micro\":%lld}\n", scenarios[i].name,
+		       scenarios[i].expected_micro);
+	}
 }
 
 static const struct scenario *find_scenario(void)
@@ -68,7 +82,7 @@ static const struct scenario *find_scenario(void)
 static int64_t current_value(const struct scenario *scenario)
 {
 	int64_t micro;
-	int result = scenario->value(&micro);
+	int result = scenario->value(scenario->emul, &micro);
 
 	if (result != 0) {
 		posix_print_error_and_exit("The driver gives no value: %d\n", result);
@@ -89,6 +103,10 @@ int main(void)
 	const struct scenario *scenario;
 	int result;
 
+	if (list) {
+		list_scenarios();
+		nsi_exit(0);
+	}
 	if (scenario_name == NULL) {
 		stop_for_usage("--scenario is missing");
 	}
@@ -103,20 +121,20 @@ int main(void)
 		stop_for_usage("Without recording, no transfer can fail");
 	}
 
-	result = scenario->prepare();
+	result = scenario->prepare(scenario->emul);
 	if (result != 0) {
 		posix_print_error_and_exit("The preparation of %s failed: %d\n", scenario->name, result);
 	}
 	printk("@ {\"event\":\"prepared\",\"value_micro\":%lld,\"state\":%u}\n", current_value(scenario),
-	       scenario->state());
+	       scenario->state(scenario->emul));
 
 	if (!detached) {
 		i2c_fault_attach(scenario->emul, fail_number == NOT_GIVEN ? I2C_FAULT_NONE : fail_number,
 				 report_transfer);
 	}
-	result = scenario->operate();
+	result = scenario->operate(scenario->emul);
 	i2c_fault_detach(scenario->emul);
 	printk("@ {\"event\":\"operated\",\"result\":%d,\"value_micro\":%lld,\"state\":%u}\n", result,
-	       current_value(scenario), scenario->state());
+	       current_value(scenario), scenario->state(scenario->emul));
 	nsi_exit(0);
 }

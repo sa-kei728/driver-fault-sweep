@@ -10,7 +10,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from driver_fault_sweep.program import ProgramError, Transfer, build, run
+from programs import program
+
+from driver_fault_sweep.program import ProgramError, Transfer, run
 
 ONESHOT = 0x49
 CONFIGURATION = 0x01
@@ -22,7 +24,7 @@ class FaultInjection(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.program = build(Path(os.environ["DRIVER_FAULT_SWEEP_BUILD"]), os.environ)
+        cls.program = program()
 
     # Covers: F01-1
     def test_only_the_chosen_transfer_fails(self) -> None:
@@ -54,7 +56,7 @@ class FaultInjection(unittest.TestCase):
 
     # Covers: F01-4
     def test_the_source_of_zephyr_stays_unchanged(self) -> None:
-        for scenario in ("SC-2", "SC-4"):
+        for scenario in ("SC-1", "SC-2", "SC-3", "SC-4"):
             run(self.program, scenario, fail=1)
         status = ["git", "-C", os.environ["ZEPHYR_BASE"], "status", "--porcelain"]
         self.assertEqual(subprocess.run(status, check=True, capture_output=True, text=True).stdout, "")

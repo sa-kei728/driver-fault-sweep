@@ -11,7 +11,7 @@ Ubuntu 24.04と、約2 GBの空きが要ります。
 1. パッケージを入れます。管理者権限が要るのは、この手順だけです。
 
    ```sh
-   sudo apt-get install git cmake ninja-build gcc device-tree-compiler python3-venv
+   sudo apt-get install git cmake ninja-build gcc device-tree-compiler patch python3-venv
    ```
 
 2. Zephyr v4.5.1を用意します。ホームに `driver-fault-sweep-zephyr` フォルダを作り、Zephyr、`west`、Pythonのパッケージを入れます。フォルダの外で変わるのは、`pip` など、ホームにあるキャッシュだけです。フォルダがすでにあるときは、何もせずに止まります。
@@ -40,7 +40,7 @@ python3 scripts/zephyr.py handwritten-tests
 python3 scripts/zephyr.py tool-tests
 ```
 
-Zephyrの無改造のドライバと一緒に `app/` のプログラムをビルドして動かし、受け入れ条件を確かめます。テストは `tests/native_sim/` にあります。`--workspace` と `--output` は、上と同じように使えます。
+`app/` のプログラムを、Zephyrの無改造のドライバと、`tests/native_sim/broken_drivers/` の壊したドライバのそれぞれと一緒にビルドして動かし、受け入れ条件を確かめます。テストは `tests/native_sim/` にあります。`--workspace` と `--output` は、上と同じように使えます。
 
 GitHub Actionsも、用意と両方のテストを動かします(`.github/workflows/zephyr.yml`)。
 

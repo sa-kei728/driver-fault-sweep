@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from driver_fault_sweep.program import ProgramError, Run, Snapshot, Transfer, parse
+from driver_fault_sweep.program import Ending, ProgramError, Run, Snapshot, Transfer, Unfinished, parse
 
 PREPARED = '@ {"event":"prepared","value_micro":20000000,"state":1}\n'
 TRANSFER = '@ {"event":"transfer","number":1,"address":73,"direction":"read","first_byte":-1,"length":2,"result":-5}\n'
@@ -26,6 +26,13 @@ class Parse(unittest.TestCase):
         for output in ("", PREPARED, PREPARED + TRANSFER, TRANSFER + OPERATED, PREPARED + OPERATED + TRANSFER):
             with self.subTest(output=output), self.assertRaises(ProgramError):
                 parse(output)
+
+
+class Stopped(unittest.TestCase):
+    def test_keeps_the_transfers_that_were_over(self) -> None:
+        stop = Unfinished(Ending.KILLED, "too slow", PREPARED + TRANSFER + TRANSFER[:30])
+        self.assertEqual(stop.transfers, (Transfer(1, 73, "read", None, 2, -5),))
+        self.assertTrue(str(stop).startswith("too slow\n"))
 
 
 class Document(unittest.TestCase):
