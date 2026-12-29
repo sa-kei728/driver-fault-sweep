@@ -1,7 +1,8 @@
-"""Prepares Zephyr, and runs on native_sim its handwritten tests of the P3T1755 driver, and the tests of this tool.
+"""Prepares Zephyr, tries its P3T1755 driver with this tool on native_sim, and runs the tests of both.
 
 Run it on Ubuntu 24.04, in any folder:
   python3 scripts/zephyr.py setup              # once, into a new folder
+  python3 scripts/zephyr.py sweep              # builds, fails each transfer in turn, and shows the results
   python3 scripts/zephyr.py handwritten-tests
   python3 scripts/zephyr.py tool-tests
 None of them needs administrator rights. docs/development.md lists the packages that have to be there first.
@@ -13,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,8 @@ TEST_CASES = 11
 WORKSPACE = Path.home() / "driver-fault-sweep-zephyr"
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "build"
+# The same as the tool uses. With 1, a CI would blame the driver.
+NOT_TESTED = 2
 
 
 def environment(workspace: Path) -> dict[str, str]:
@@ -73,9 +77,6 @@ def judge(report: dict[str, Any]) -> list[str]:
 
 def handwritten_tests(workspace: Path, output: Path) -> int:
     zephyr = workspace / "zephyr"
-    if not (zephyr / TEST).is_dir():
-        print(f"{workspace} has no Zephyr with {TEST}. Run the setup first.")
-        return 1
     folder = output / "handwritten-tests"
     report = folder / "twister.json"
     # An old report must not pass for the result of this run.
@@ -97,26 +98,49 @@ def handwritten_tests(workspace: Path, output: Path) -> int:
 
 
 def tool_tests(workspace: Path, output: Path) -> int:
-    if not (workspace / "zephyr" / TEST).is_dir():
-        print(f"{workspace} has no Zephyr with {TEST}. Run the setup first.")
-        return 1
     settings = {**environment(workspace), "DRIVER_FAULT_SWEEP_BUILD": str(output / "tool-tests")}
     command = [sys.executable, "-m", "unittest", "discover", "-v", "-s", "tests/native_sim"]
     return subprocess.run(command, cwd=ROOT, env=settings, check=False).returncode
 
 
+def sweep(workspace: Path, output: Path, options: Sequence[str]) -> int:
+    """Builds the program with the driver of Zephyr as it is, and gives it to the tool, with the options of the tool."""
+    # Python looks only in the folder of this script by itself.
+    sys.path.insert(0, str(ROOT))
+    from driver_fault_sweep.__main__ import main as try_driver
+    from driver_fault_sweep.program import ProgramError, build
+
+    folder = output / "sweep"
+    print(f"Building in {folder}", file=sys.stderr)
+    try:
+        program = build(folder, environment(workspace))
+    except (ProgramError, OSError) as problem:
+        print(problem, file=sys.stderr)
+        return NOT_TESTED
+    return try_driver([str(program), *options])
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("command", choices=["setup", "handwritten-tests", "tool-tests"])
+    more = "sweep also takes the options of the tool, which docs/interfaces/command.md describes"
+    # A shortened option could be meant for the tool.
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0], epilog=more, allow_abbrev=False)
+    parser.add_argument("command", choices=["setup", "sweep", "handwritten-tests", "tool-tests"])
     parser.add_argument("--workspace", type=Path, default=WORKSPACE, help="folder of Zephyr (default: %(default)s)")
     parser.add_argument("--output", type=Path, default=OUTPUT, help="folder of the builds (default: %(default)s)")
-    options = parser.parse_args()
+    options, others = parser.parse_known_args()
+    if others and options.command != "sweep":
+        parser.error(f"unrecognized arguments: {' '.join(others)}")
     if missing := [tool for tool in ("git", "cmake", "ninja", "gcc", "dtc") if not shutil.which(tool)]:
-        print(f"Not installed: {', '.join(missing)}. See docs/development.md.")
-        return 1
+        print(f"Not installed: {', '.join(missing)}. See docs/development.md.", file=sys.stderr)
+        return NOT_TESTED
     workspace = options.workspace.resolve()
     if options.command == "setup":
         return setup(workspace)
+    if not (workspace / "zephyr" / TEST).is_dir():
+        print(f"{workspace} has no Zephyr with {TEST}. Run the setup first.", file=sys.stderr)
+        return NOT_TESTED
+    if options.command == "sweep":
+        return sweep(workspace, options.output.resolve(), others)
     run = handwritten_tests if options.command == "handwritten-tests" else tool_tests
     return run(workspace, options.output.resolve())
 

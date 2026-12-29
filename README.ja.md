@@ -12,7 +12,7 @@
 2. **復帰:** 次の正常な読み取りで、正しい値に戻ったか。
 3. **時間:** 決めた時間内に終わったか。
 
-**今の状態:** ツールはまだ完成していません。操作の中の転送を1つずつ順に失敗させ、3つの点を判定し、意図した動作を除外し、部品の一覧と結果を示すところまでできていますが、ドライバを動かすプログラムを先にビルドしておく必要があります。次は、全体を動かす1つのコマンドです。最初のバージョン(v0.1)は、Zephyr v4.5.1で、温度センサーP3T1755の無改造のドライバをI2Cで試します。
+**今の状態:** 最初のバージョン(v0.1)の機能はそろいましたが、まだリリースしていません。1つのコマンドで、ドライバを動かすプログラムをビルドし、結果を示します。操作の中の転送を1つずつ順に失敗させ、3つの点を判定し、意図した動作を除外し、部品の一覧も示します。最初のバージョンは、Zephyr v4.5.1で、温度センサーP3T1755の無改造のドライバをI2Cで試します。
 
 ## はじめに
 
@@ -22,7 +22,15 @@
 
 ### セットアップ
 
-使う人のためのコマンドは、まだありません。Zephyrを用意してテストを動かす手順は、[docs/ja/development.md](docs/ja/development.md) にあります。
+最初に1回だけ、[docs/ja/development.md](docs/ja/development.md) のとおりにZephyrを用意します。
+
+### ドライバを試す
+
+```sh
+python3 scripts/zephyr.py sweep
+```
+
+オプション、表、終了コードは、[docs/ja/interfaces/command.md](docs/ja/interfaces/command.md) にあります。
 
 ## 開発
 
@@ -43,6 +51,7 @@ python3 -m unittest discover -s tests
 - [仕様: 転送を1つずつ順に失敗させる](docs/ja/specs/F02-sweep.md)
 - [仕様: ドライバを判定する](docs/ja/specs/F03-judgement.md)
 - [仕様: 結果を示す](docs/ja/specs/F04-report.md)
+- [仕様: 1つのコマンドで動かす](docs/ja/specs/F06-one-command.md)
 - [コマンドのインターフェイス](docs/ja/interfaces/command.md)
 - [native_simで動くプログラムのインターフェイス](docs/ja/interfaces/program.md)
 - [開発環境](docs/ja/development.md)

@@ -3,16 +3,26 @@
 [日本語](../ja/interfaces/command.md)
 
 ```sh
+python3 scripts/zephyr.py sweep [--workspace FOLDER] [--output FOLDER] [OPTIONS]
+```
+
+It builds the program with the driver of Zephyr as it is, fails each transfer of the driver in turn, shows a table, and ends with an exit code that a CI can use. Prepare Zephyr once before, as [the development environment](../development.md) says. The command works from any folder.
+
+To try a program that is already built, such as one with a changed driver, run this in the folder of this repository:
+
+```sh
 python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE] [--exemptions FILE]
 ```
 
-It fails each transfer of the driver in turn, shows a table, and ends with an exit code that a CI can use. Run it in the folder of this repository. `PROGRAM` is a program that is already built, as [its own interface](program.md) describes. One command that also builds it comes later. Until then, `python3 scripts/zephyr.py tool-tests` leaves one for each driver in its output folder, such as `tool-tests/unmodified/zephyr/zephyr.exe`. Leave the program in the folder where it was built, because the devicetree is read from there.
+Both show the same table and end with the same exit codes. `PROGRAM` is described by [its own interface](program.md). `sweep` leaves its program in `sweep/zephyr/zephyr.exe` in the output folder, and `python3 scripts/zephyr.py tool-tests` leaves one for each broken driver, such as `tool-tests/retries/zephyr/zephyr.exe`. Leave a program in the folder where it was built, because the devicetree is read from there.
 
 ## Options
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `PROGRAM` | path | none, must be given | The program that runs the driver on `native_sim` |
+| `PROGRAM` | path | none, must be given | The program that runs the driver on `native_sim`. Not for `sweep` |
+| `--workspace` | path | `driver-fault-sweep-zephyr` in the home folder | The folder of Zephyr. Only for `sweep` |
+| `--output` | path | `build` in the repository | The folder for the build. Only for `sweep` |
 | `--scenario` | text | all scenarios | Tries only this scenario |
 | `--fail` | whole number, 1 or more | each transfer in turn | Fails only this transfer. Needs `--scenario` |
 | `--json` | path | no file | Writes the results and the records of all runs to this file, and replaces it if it exists |
@@ -26,7 +36,7 @@ With `--scenario` and `--fail`, the run without a fault is still done first, bec
 |---|---|
 | 0 | All pairs passed, apart from exempt failures |
 | 1 | At least one pair failed without an exemption, and everything could be tested |
-| 2 | Something could not be tested: a scenario was not ready, a transfer never came, there was no pair at all, the options were wrong, an exemption was wrong, the devicetree could not be read, the program did not start, or the JSON file could not be written. It is 2 also when a pair failed as well |
+| 2 | Something could not be tested: a scenario was not ready, a transfer never came, there was no pair at all, the options were wrong, an exemption was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
 
 ## Table
 
