@@ -51,6 +51,7 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 - [Specification: fail each transfer in turn](docs/specs/F02-sweep.md)
 - [Specification: judge the driver](docs/specs/F03-judgement.md)
 - [Specification: show the results](docs/specs/F04-report.md)
+- [Specification: list the devices](docs/specs/F05-devices.md)
 - [Specification: run it with one command](docs/specs/F06-one-command.md)
 - [Interface of the command](docs/interfaces/command.md)
 - [Interface of the program on native_sim](docs/interfaces/program.md)
