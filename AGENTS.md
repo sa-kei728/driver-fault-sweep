@@ -13,6 +13,8 @@ Keep everything here fit for a public repository, also in commits, issues, and p
 <!-- Add setup, build, test, and lint when they exist. -->
 
 - Check documents: `python3 scripts/check_docs.py`
+- Check that requirements, acceptance criteria, and tests belong together: `python3 scripts/check_requirements.py`. A test names its criteria in a comment, such as `Covers: F01-1, F01-2`.
+- Test the scripts: `python3 -m unittest discover -s tests`
 
 ## Working rules
 

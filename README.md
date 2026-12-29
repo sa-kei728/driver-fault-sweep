@@ -28,6 +28,8 @@ There is nothing to run yet.
 
 ```sh
 python3 scripts/check_docs.py
+python3 scripts/check_requirements.py
+python3 -m unittest discover -s tests
 ```
 
 Instructions for coding agents are in [AGENTS.md](AGENTS.md).

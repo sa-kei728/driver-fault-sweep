@@ -28,6 +28,8 @@
 
 ```sh
 python3 scripts/check_docs.py
+python3 scripts/check_requirements.py
+python3 -m unittest discover -s tests
 ```
 
 コーディングエージェントへの指示は [AGENTS.md](AGENTS.md)(英語)にあります。
