@@ -282,6 +282,8 @@ gh workflow run inspection.yml
 
 公開リポジトリや有料プランでしか使えないものもあります。使わないものは、そう書いておきます。
 
+**今の状態(2026年12月29日):** 表の設定は、まだしていません。3つのrulesetは、無料プランの非公開リポジトリでは使えません。使えるようになるまでは、`main` へ直接pushしないことを、GitHubではなくこのルールで守ります。公開したら、最初にrulesetを作ります。
+
 ## 9. ルールの変え方
 
 ルールはWikiではなく、リポジトリに置きます。変更をプルリクエストで確かめられ、理由が履歴に残り、エージェントも作業の前に読め、テンプレートから新しいリポジトリに引き継がれるためです。
@@ -300,10 +302,10 @@ gh workflow run inspection.yml
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。エージェントは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `COMMIT`
+取り込みが済んでいるテンプレートのコミット: `d8e48c168a99eb347caee9bb8b71d98433fbcc6a4d1e89ca760817ebd0614a19`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/COMMIT...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/d8e48c168a99eb347caee9bb8b71d98433fbcc6a4d1e89ca760817ebd0614a19...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの `main` にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。

@@ -4,16 +4,14 @@
 
 ## Project
 
-<!-- One or two sentences: what this project is, and the main technologies. -->
+driver-fault-sweep fails the bus transfers of a Zephyr device driver one at a time, and judges how the driver reports the error and recovers. It runs without a board, on `native_sim` of Zephyr v4.5.1. The first version (v0.1) covers the unmodified P3T1755 driver on I2C. There is no code yet: start from `docs/requirements.md`.
+
+Keep everything here fit for a public repository, also in commits, issues, and pull requests: no personal data, no information about an employer, no names of private projects, and no links that only the owner can open.
 
 ## Commands
 
-<!-- Fill in the exact commands. Remove the ones that do not apply. -->
+<!-- Add setup, build, test, and lint when they exist. -->
 
-- Setup:
-- Build:
-- Test:
-- Lint and format:
 - Check documents: `python3 scripts/check_docs.py`
 
 ## Working rules
@@ -62,8 +60,8 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 
 ## Documentation
 
-<!-- Name the documents that are in one language only, such as `docs/decisions/`. The rules below are for all others. -->
-
+- `docs/proposal.md`, `docs/requirements.md`, `docs/target-interfaces.md`, and `docs/decisions/` are in Japanese only. The rules below are for all others.
+- `docs/target-interfaces.md` lists the buses and parts that the tool may cover later. The interfaces of the tool itself go to `docs/interfaces/`.
 - English is the source of truth: `README.md` and the documents in `docs/` and its subfolders, such as `docs/interfaces/`.
 - Japanese translations are `README.ja.md` and the documents in `docs/ja/`, with the same subfolders and file names as the English documents.
 - When you change a document, update its translation in the same change.
