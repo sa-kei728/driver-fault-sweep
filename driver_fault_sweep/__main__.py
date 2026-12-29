@@ -12,6 +12,7 @@ import traceback
 from collections.abc import Sequence
 from pathlib import Path
 
+from driver_fault_sweep.exemptions import ExemptionError, check, exempt, load
 from driver_fault_sweep.judgement import judge
 from driver_fault_sweep.program import Listing, ProgramError, Scenario, listing
 from driver_fault_sweep.report import EXIT_NOT_TESTED, Report, as_json, exit_code, table
@@ -24,6 +25,9 @@ def arguments(given: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--scenario", metavar="NAME", help="try only this scenario")
     parser.add_argument("--fail", metavar="K", type=int, help="fail only this transfer of the scenario, counted from 1")
     parser.add_argument("--json", metavar="FILE", type=Path, help="write the results and all transfers to this file")
+    parser.add_argument(
+        "--exemptions", metavar="FILE", type=Path, help="the failures that are on purpose, with reasons"
+    )
     options = parser.parse_args(given)
     if options.fail is not None and options.scenario is None:
         parser.error("--fail needs --scenario")
@@ -40,10 +44,12 @@ def chosen(listed: Listing, name: str | None) -> tuple[Scenario, ...]:
 def try_driver(options: argparse.Namespace) -> int:
     # Without a folder in its name, the system would look for the program elsewhere.
     program = options.program.resolve()
+    exemptions = load(options.exemptions) if options.exemptions else ()
     listed = listing(program)
     scenarios = chosen(listed, options.scenario)
     results = sweep(program, scenarios, options.fail)
-    report = Report(listed, results, judge(scenarios, results))
+    check(options.exemptions, exemptions, listed, results)
+    report = Report(listed, results, exempt(exemptions, judge(scenarios, results)), exemptions)
     print(table(report))
     if options.json:
         options.json.write_text(json.dumps(as_json(report), indent=2) + "\n", encoding="utf-8")
@@ -54,7 +60,7 @@ def main(given: Sequence[str] | None = None) -> int:
     options = arguments(given)
     try:
         return try_driver(options)
-    except (ProgramError, OSError) as problem:
+    except (ProgramError, ExemptionError, OSError) as problem:
         print(problem, file=sys.stderr)
     except Exception:  # noqa: BLE001
         # Python would end with 1, which means that the driver failed.

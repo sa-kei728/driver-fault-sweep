@@ -4,14 +4,13 @@ import json
 import unittest
 
 from driver_fault_sweep.judgement import judge
-from driver_fault_sweep.program import Checked, Listing, Operated, Run, Scenario, Snapshot, Transfer
+from driver_fault_sweep.program import Checked, Listing, Operated, Run, Scenario, Snapshot, Transfer, describe
 from driver_fault_sweep.report import (
     EXIT_FAILED,
     EXIT_NOT_TESTED,
     EXIT_PASSED,
     Report,
     as_json,
-    describe,
     exit_code,
     table,
 )

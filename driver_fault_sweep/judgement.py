@@ -28,6 +28,8 @@ class Item(Enum):
 class Verdict(Enum):
     PASSED = "passed"
     FAILED = "failed"
+    # It failed, but the driver does so on purpose, and exemptions.py has the reason.
+    EXEMPT = "exempt"
     # The program crashed before the operation was over, so nobody knows how long it would have taken.
     NOT_JUDGED = "not judged"
 
