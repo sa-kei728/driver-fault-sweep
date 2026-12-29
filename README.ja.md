@@ -12,17 +12,17 @@
 2. **復帰:** 次の正常な読み取りで、正しい値に戻ったか。
 3. **時間:** 決めた時間内に終わったか。
 
-**今の状態:** 要求仕様までできていて、コードはまだありません。最初の版(v0.1)は、Zephyr v4.5.1で、温度センサーP3T1755の無改造のドライバをI2Cで試します。
+**今の状態:** 要求仕様までできていて、ツールはまだありません。最初の版(v0.1)は、Zephyr v4.5.1で、温度センサーP3T1755の無改造のドライバをI2Cで試します。
 
 ## はじめに
 
 ### 前提条件
 
-- 予定: Ubuntu 24.04とZephyr v4.5.1。基板は要りません。汎用の開発ツールは [docs/ja/tools.md](docs/ja/tools.md) を参照してください。
+- Ubuntu 24.04とZephyr v4.5.1。基板は要りません。汎用の開発ツールは [docs/ja/tools.md](docs/ja/tools.md) を参照してください。
 
 ### セットアップ
 
-動かせるものは、まだありません。
+ツールそのものは、まだ動きません。Zephyrを用意して手書きのテストを動かす手順は、[docs/ja/development.md](docs/ja/development.md) にあります。
 
 ## 開発
 
@@ -39,6 +39,7 @@ python3 -m unittest discover -s tests
 - [企画書](docs/proposal.md)
 - [要求仕様](docs/requirements.md)
 - [対応候補のインターフェース一覧](docs/target-interfaces.md)
+- [開発環境](docs/ja/development.md)
 - [開発ツール](docs/ja/tools.md)
 - [エージェントハーネス](docs/ja/harness.md)
 - [開発と保守のルール](docs/ja/rules.md)

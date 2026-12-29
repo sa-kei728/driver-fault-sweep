@@ -12,17 +12,17 @@ Drivers are hard to test for a failed transfer: a real board rarely fails at the
 2. **Recovery:** the next normal read returns the right value.
 3. **Time:** the operation ended within a set time.
 
-**Status:** the requirements are written, and there is no code yet. The first version (v0.1) covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1.
+**Status:** the requirements are written, and the tool does not exist yet. The first version (v0.1) covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Planned: Ubuntu 24.04 and Zephyr v4.5.1. No board is needed. For general development tools, see [docs/tools.md](docs/tools.md).
+- Ubuntu 24.04 and Zephyr v4.5.1. No board is needed. For general development tools, see [docs/tools.md](docs/tools.md).
 
 ### Setup
 
-There is nothing to run yet.
+The tool itself does not run yet. To prepare Zephyr and run its handwritten tests, see [docs/development.md](docs/development.md).
 
 ## Development
 
@@ -39,6 +39,7 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 - [Proposal](docs/proposal.md) (Japanese only)
 - [Requirements](docs/requirements.md) (Japanese only)
 - [Interfaces that the tool may cover](docs/target-interfaces.md) (Japanese only)
+- [Development environment](docs/development.md)
 - [Development tools](docs/tools.md)
 - [Agent harness](docs/harness.md)
 - [Rules of development and maintenance](docs/rules.md)

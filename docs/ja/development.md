@@ -1,0 +1,46 @@
+# 開発環境
+
+[English](../development.md)
+
+Zephyrを用意し、付属のP3T1755ドライバの手書きのテストを動かす手順です。基板もZephyr SDKも要りません。Ubuntuのコンパイラでビルドし、普通のプログラムとして動かします(`native_sim/native/64`)。
+
+## 用意
+
+Ubuntu 24.04と、約2 GBの空きが要ります。
+
+1. パッケージを入れます。管理者権限が要るのは、この手順だけです。
+
+   ```sh
+   sudo apt-get install git cmake ninja-build gcc device-tree-compiler python3-venv
+   ```
+
+2. Zephyr v4.5.1を用意します。ホームに `driver-fault-sweep-zephyr` フォルダを作り、Zephyr、`west`、Pythonのパッケージを入れます。フォルダの外で変わるのは、`pip` など、ホームにあるキャッシュだけです。フォルダがすでにあるときは、何もせずに止まります。
+
+   ```sh
+   python3 scripts/zephyr.py setup
+   ```
+
+やり直すときは、フォルダを消して手順2を繰り返します。別の場所に置くときは、このコマンドと下のコマンドに `--workspace <フォルダ>` を付けます。
+
+## 手書きのテストを動かす
+
+```sh
+python3 scripts/zephyr.py handwritten-tests
+```
+
+ビルドしたものは `build/` に入ります。別の場所に置くときは `--output <フォルダ>` を付けます。次のどれかが成り立たないと、終了コード1で終わります。
+
+- `native_sim/native/64` でちょうど11件のテストが動き、すべて合格した。
+- Zephyrの版がv4.5.1である。
+- `git status` で見て、Zephyrのソースに変更がない。
+
+GitHub Actionsも、同じ2つのコマンドを動かします(`.github/workflows/zephyr.yml`)。
+
+## Twisterを呼ぶだけにしない理由
+
+Twisterは、Zephyrのテストを動かす道具です。Zephyr v4.5.1では、スクリプトが付ける指定がないと、次の2つが起きます。
+
+| ない指定 | 起きること |
+|---|---|
+| `--force-platform` | テストが32ビット版だけを許しているので、Twisterが対象から外す。0件しか動かないのに、終了コード0で終わる |
+| `EXTRA_DTC_OVERLAY_FILE` | 64ビット版では、Zephyrが `boards/native_sim.overlay` を見つけない。センサーがない状態になり、ビルドに失敗する |
