@@ -1,0 +1,46 @@
+# Development Environment
+
+[日本語](ja/development.md)
+
+How to prepare Zephyr, and how to run its handwritten tests of the P3T1755 driver. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
+
+## Prepare
+
+You need Ubuntu 24.04 and about 2 GB of free space.
+
+1. Install the packages. Only this step needs administrator rights.
+
+   ```sh
+   sudo apt-get install git cmake ninja-build gcc device-tree-compiler python3-venv
+   ```
+
+2. Prepare Zephyr v4.5.1. This creates the folder `driver-fault-sweep-zephyr` in your home folder, with Zephyr, `west`, and the Python packages. Outside that folder, only caches in your home folder change, such as the one of `pip`. The command stops when the folder exists.
+
+   ```sh
+   python3 scripts/zephyr.py setup
+   ```
+
+To start again, remove the folder and repeat step 2. For another place, add `--workspace <folder>` to this command and to the one below.
+
+## Run the handwritten tests
+
+```sh
+python3 scripts/zephyr.py handwritten-tests
+```
+
+The builds go to `build/`. For another place, add `--output <folder>`. The command ends with the exit code 1 when one of these is not true:
+
+- Exactly 11 tests ran on `native_sim/native/64`, and all passed.
+- The version of Zephyr is v4.5.1.
+- `git status` shows no change in the source of Zephyr.
+
+GitHub Actions runs the same two commands (`.github/workflows/zephyr.yml`).
+
+## Why the script does not only call Twister
+
+Twister is the test runner of Zephyr. With Zephyr v4.5.1, two things go wrong without the options that the script adds:
+
+| Without | What happens |
+|---|---|
+| `--force-platform` | The test allows only the 32-bit board. Twister leaves it out, runs 0 tests, and still ends with the exit code 0 |
+| `EXTRA_DTC_OVERLAY_FILE` | Zephyr does not find `boards/native_sim.overlay` for the 64-bit board. The sensors are missing, and the build fails |
