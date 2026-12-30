@@ -46,7 +46,7 @@ Each event is one line on the standard output: `@ `, and then a JSON object. Oth
 | `first_byte` | `transfer` | whole number from 0 to 255, or -1 | The first byte that the driver writes, usually the number of a register. -1 when the transfer does not start with a write |
 | `length` | `transfer`, `normal_check` | whole number, bytes | The bytes of the transfer without `first_byte`. In `ranges`, the bytes of the range |
 | `result` | `transfer`, `operated`, `retried`, `checked`, `value_read` | whole number | What the driver received for the transfer, or returned for the operation or the reading: 0, or a negative error number |
-| `duration_ms` | `operated` | whole number, milliseconds | How long the operation took, in the time of the simulation, which has steps of 10 ms. Waiting costs no real time |
+| `duration_ms` | `operated` | whole number, milliseconds | How long the operation took, in the time of the simulation, which has steps of 0.1 ms, without the part of a millisecond at the end. Waiting costs no real time |
 | `zephyr` | `built` | text | The version of Zephyr, such as `4.5.1` |
 | `board` | `built` | text | The board, such as `native_sim/native/64` |
 | `uninitialized` | `built` | `zero` or `pattern` | [What uninitialized variables have](#builds) |

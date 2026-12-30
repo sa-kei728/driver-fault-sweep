@@ -46,7 +46,7 @@ Cの部分(`app/`)は、ドライバを動かし、起きたことを報告し�
 | `first_byte` | `transfer` | 0から255の整数、または-1 | ドライバが最初に書き込む1バイト。普通はレジスタの番号。書き込みで始まらない転送では-1 |
 | `length` | `transfer`、`normal_check` | 整数。バイト | `first_byte` を除いた、転送のバイト数。`ranges` では、範囲のバイト数 |
 | `result` | `transfer`、`operated`、`retried`、`checked`、`value_read` | 整数 | 転送ではドライバが受け取った値、操作と読み取りではドライバが返した値。0か、負のエラー番号 |
-| `duration_ms` | `operated` | 整数。ミリ秒 | 対象の操作にかかった、シミュレーター内の時間。10ミリ秒刻み。待っても実際の時間はかからない |
+| `duration_ms` | `operated` | 整数。ミリ秒 | 対象の操作にかかった、シミュレーター内の時間。0.1ミリ秒刻みで数え、1ミリ秒に満たない分は切り捨てる。待っても実際の時間はかからない |
 | `zephyr` | `built` | 文字列 | Zephyrのバージョン。例: `4.5.1` |
 | `board` | `built` | 文字列 | ボード。例: `native_sim/native/64` |
 | `uninitialized` | `built` | `zero` か `pattern` | [初期化していない変数の内容](#ビルド) |

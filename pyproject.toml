@@ -16,3 +16,8 @@ max-complexity = 10
 # The tests are not exempt.
 files = ["driver_fault_sweep", "scripts", "tests"]
 strict = true
+
+# Zephyr brings PyYAML, and only the build of Zephyr uses it. Its types would be one more dependency.
+[[tool.mypy.overrides]]
+module = "yaml"
+ignore_missing_imports = true

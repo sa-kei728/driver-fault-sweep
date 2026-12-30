@@ -6,18 +6,17 @@
 
 #include "p3t1755.h"
 #include "p3t1755_emul.h"
+#include "p3t1755_part.h"
 #include "scenario.h"
 #include "temperature.h"
 
-/* The register of the device counts in steps of 0.0625 degrees Celsius. */
-#define STEP_MICRO 62500
-
 static int set_temperature(const struct emul *emul, int64_t micro)
 {
-	int64_t steps = micro / STEP_MICRO;
+	int64_t steps = micro / P3T1755_AMBIENT_TEMP_STEP_MICRO;
 
-	/* The register has 12 bits. The emulator would cut the others off, and not say so. */
-	if (micro % STEP_MICRO != 0 || !IN_RANGE(steps, -2048, 2047)) {
+	/* The emulator would cut off what the register has no bits for, and not say so. */
+	if (micro % P3T1755_AMBIENT_TEMP_STEP_MICRO != 0 ||
+	    !IN_RANGE(steps, P3T1755_AMBIENT_TEMP_MIN, P3T1755_AMBIENT_TEMP_MAX)) {
 		return -ERANGE;
 	}
 	p3t1755_emul_set_temperature(emul, (int16_t)steps);
@@ -90,7 +89,7 @@ static const struct normal_check checks[] = {
 	{
 		.name = "NC-1",
 		.emul = EMUL_DT_GET(DT_ALIAS(p3t1755)),
-		.step_micro = STEP_MICRO,
+		.step_micro = P3T1755_AMBIENT_TEMP_STEP_MICRO,
 		.values_micro = values,
 		.value_count = ARRAY_SIZE(values),
 		.set = set_temperature,
