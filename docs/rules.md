@@ -22,17 +22,20 @@ Agents read `AGENTS.md` every time, so a rule that they must follow is there too
 | When all open work waits for something outside the project, review the requirements and propose what to do next | [`refine-requirements`](../.claude/skills/refine-requirements/SKILL.md) |
 | When the user has to fill in a web page, give a link that fills in what the site supports, and say what is left to enter by hand | [Links to web pages](#links-to-web-pages) |
 | Record bugs, features, and later work as issues with a type | [`track-work`](../.claude/skills/track-work/SKILL.md) |
+| Every repository goes through the Agent Dispatcher. Where it does not watch yet, ask for the registration, and go on yourself until then | [Registration with the Dispatcher](#registration-with-the-dispatcher) |
 | Where the Agent Dispatcher watches, hand work over to it unless a session has to do it, and put work that follows other work in order with "blocked by" | [What to hand over to the Dispatcher](#what-to-hand-over-to-the-dispatcher) |
 | Leave issues with the label `agent:ready`, and their pull requests, to the Agent Dispatcher | [Issues of the Agent Dispatcher](#issues-of-the-agent-dispatcher) |
 | Show with labels and comments which agent works on what, what waits for the user, and what only the user can do | [Who works on what](#who-works-on-what) |
 | Mark the comments that an agent writes, so that those of the user can be told apart | [Comments of the user](#comments-of-the-user) |
 | Keep the settings of cloud services as code, without secrets, so that they can be built again | [Cloud settings as code](#cloud-settings-as-code) |
+| Design cloud services so that a login and rights protect them, a leaked token does little harm, and data can be brought back | [Design of cloud services](#design-of-cloud-services) |
 | Send few requests to other sites, slowly, and stop when a site refuses | [Load on other sites](#load-on-other-sites) |
 | Leave everything that is written to the projects of other people to a person | [Projects of other people](#projects-of-other-people) |
 | Write each decision in a file of its own, named after its issue, and keep work that has an issue out of the work log | [Records of changes](#records-of-changes) |
 | Show on a website for users how to use the product and the overall specification, and leave the internal documents out | [Website for users](#website-for-users) |
 | Keep functions simple, give them types, and write each value in one place. Let the CI check it | [Maintenance of the code](#maintenance-of-the-code) |
 | Describe the commands, APIs, and file formats that others use in one place, and change it together with the code | [Specifications of interfaces](#specifications-of-interfaces) |
+| Raise the version by what changes for the users, and go on reading every data format that was released | [Versions and compatibility](#versions-and-compatibility) |
 
 ### What to ask the user
 
@@ -72,7 +75,7 @@ A session that works in several repositories follows the rules of only one of th
 
 - **Write only in the repository of the session.** You may read others.
 - **When another repository of the user has to change, open one issue there,** and nothing else: no pull request, no merge, and no `agent:ready`. Look first for an issue about the same thing. Write it so that somebody who does not know this conversation can work on it: what is wrong or wanted, why, how to see that it is done, and whether the user asked for it. The session of that repository decides on it. In a public repository, do not name private projects. For projects of other people, see [below](#projects-of-other-people).
-- **Implement only what belongs to a session** where another agent implements the issues by itself: [What to hand over to the Dispatcher](#what-to-hand-over-to-the-dispatcher). In a repository without such an agent, the session implements the changes itself.
+- **Implement only what belongs to a session** where another agent implements the issues by itself: [What to hand over to the Dispatcher](#what-to-hand-over-to-the-dispatcher). In a repository without such an agent, the session implements the changes itself, and asks for the [registration](#registration-with-the-dispatcher).
 - **Find out when a session starts whether such an agent works here.** For the Agent Dispatcher, the way is [below](#issues-of-the-agent-dispatcher). When there is none, or you cannot find out, implement the issues yourself. That nobody else picks them up is no reason to stop, or to ask the user.
 - **The end of a request is not the end of the session.** When you have reached the end that a request names, go on with the open issues that you may do [without asking](#what-to-ask-the-user). Stop there only when the user says so, such as "stop after that". This is not for an agent that the Dispatcher started: it works only on its own issue.
 - **Look at the pull requests that wait for a review first** when a session starts. Nobody else merges them.
@@ -80,7 +83,7 @@ A session that works in several repositories follows the rules of only one of th
 
 ### Issues of the Agent Dispatcher
 
-The Agent Dispatcher is a program that starts an agent for each issue that was approved with the label `agent:ready`. When another session works on the same issue, the work is done twice, and one of the two results is thrown away. A project without this label needs nothing from this section.
+The Agent Dispatcher is a program that starts an agent for each issue that was approved with the label `agent:ready`. When another session works on the same issue, the work is done twice, and one of the two results is thrown away.
 
 - The Dispatcher watches only the repositories that somebody registered. A repository that does not have the label is not one of them. When it has the label, run this on the computer with the Dispatcher, on Windows inside WSL2. It only reads:
 
@@ -96,6 +99,17 @@ The Agent Dispatcher is a program that starts an agent for each issue that was a
 - When the pull request needs a correction, write it as a review comment, take the label off, and put it on again. The Dispatcher then starts the rework. The limit is [above](#what-to-ask-the-user).
 - Take the issue over only when the user asks for it. Remove the label first, so that the Dispatcher stops.
 - The agent that the Dispatcher started for an issue works on that issue as usual. It never puts `agent:ready` on an issue, and never merges.
+
+### Registration with the Dispatcher
+
+The user has decided that implementation goes through the Dispatcher in every repository, and not only where somebody happened to register it. So the way of working is the same everywhere, and the sessions have time for the requirements and the reviews.
+
+- **When the Dispatcher does not watch this repository,** the session opens one issue in `sa-kei728/agent-dispatcher` that asks for the registration. Look first, also among the closed issues: when there is one about this repository, do not write a second one.
+- **Write into it what the registration needs:** the name of the repository, the commands that build and test it, how long they take, what has to be installed or downloaded first, and that this rule is the reason. The session of that repository decides when to do it. The user has to make a token for it.
+- **That repository is public.** When yours is private, leave its name out of the issue, and tell the user which one it is.
+- **Do not wait for it.** Until the Dispatcher watches, implement the issues yourself, and do not put `agent:ready` on them.
+- **When you cannot find out whether it watches,** do not ask for the registration. Say so to the user, and go on yourself.
+- **The template is the exception.** `sa-kei728/AgentDevelopment` stands above the projects: its work is to settle rules with the user and to word them, and the table [below](#what-to-hand-over-to-the-dispatcher) gives that to a session. A project with a frozen development does not need the registration either.
 
 ### What to hand over to the Dispatcher
 
@@ -205,7 +219,7 @@ An interface is what a program or a person outside the repository relies on, and
 - **No copies:** the specification of a feature says why, how it behaves, and when it is accepted, and links to the document of the interface. Instructions for users stay in the guides.
 - **Same change:** change the document together with the interface. Write a new interface there before you build it.
 - **Check:** a test compares the names in the document with the code, such as commands, options, paths, and fields, and fails when only one of them changes. Compare the explanations by reading the difference. When a tool already makes the document from the code, use that instead of the test.
-- **Incompatible changes:** follow the rule for [versions](#4-releases), and say in the release notes what the user has to do. Raise the number of the format or the protocol when it has one.
+- **Incompatible changes:** [Versions and compatibility](#versions-and-compatibility) says what is one, what has to go on working, and which numbers to raise.
 
 When a project already has interfaces, list in this section where each one is described now, and make an issue for bringing them together. Until then, that list says what to change.
 
@@ -222,6 +236,36 @@ What runs in the cloud must be possible to build again from the repository. A se
 - **Before you choose a service or a tool:** find out whether its settings can be code. If not, say so when you propose it.
 
 When a project already has cloud settings, list in this section where each one is described now, and make an issue for those that are not code yet.
+
+### Design of cloud services
+
+The section above says how to record the settings. This one says how to design and protect what runs in the cloud. A project without a cloud service needs nothing from it.
+
+**Access**
+
+- **An identifier is not a secret.** The ID of an account or a project only names it. Do not rely on hiding it: a login and rights have to protect the service, also when everybody knows the ID. It still [stays out](#cloud-settings-as-code) of documents and code.
+- **Closed by default.** As long as no rule says who may come in, nobody can use the service. Do not rely on one layer only: a program behind a login page also checks for itself that the login took place.
+- **One token for each purpose,** with only the rights that it needs, and with an expiry date. A token that can change settings lasts one day, and is deleted after the work.
+- **Choose the design with fewer secrets,** such as a connection that the platform makes by itself instead of one with a password. What does not exist cannot leak.
+- **Two-factor authentication** is on for the accounts of the cloud service and of GitHub. The user checks this.
+
+**Operation**
+
+- **Separate production from tests:** each has a database and secrets of its own.
+- **For each place that holds data,** write down how to bring the data back, how far back that is possible, and on which day somebody last tried it.
+- **Errors in production** leave a record that can be read later. Personal data and secrets do not go into it.
+- **Before you choose a service,** find out the price, the limits of the free plan, and what happens beyond them: does it stop, or does it cost money?
+
+**Workflows on GitHub**
+
+- Pin each action to its full commit SHA, and give `permissions` only what the workflow needs.
+- Never run code from outside, such as that of a pull request from a fork, where it can read secrets. This is the danger of `pull_request_target` and `workflow_run`.
+
+**When a secret has leaked,** tell the user at once, but not in a public issue. Then, in this order: make the old one invalid, make a new one, and look into the audit log for what was done with the old one. To delete the text that showed it is not enough.
+
+**Before you change the design,** read the newest official documents of the service. When you do not follow something that they recommend, write it and the reason into the [record of the decision](#records-of-changes).
+
+These rules are based on documents of [AWS](https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/security.html) (also on [identifiers](https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-identifiers.html)), [Azure](https://learn.microsoft.com/azure/well-architected/security/principles), [Google Cloud](https://docs.cloud.google.com/architecture/framework/security), [Cloudflare](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/), and [GitHub](https://docs.github.com/en/actions/reference/security/secure-use).
 
 ### Load on other sites
 
@@ -293,12 +337,39 @@ A website of the project is for the people who use the product. Internal documen
 
 ## 4. Releases
 
-- Versions look like `v1.2.3`. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working. Write here what has to be true before 1.0.
+- Versions look like `v1.2.3`. [Versions and compatibility](#versions-and-compatibility) says which number to raise, and what has to go on working.
 - A person agrees before a version is tagged, and again before it is published.
 - Publish every version as a normal release, and not as a pre-release, also before 1.0. People are meant to use these versions too, and GitHub never shows a pre-release as the latest version.
 - Never move or delete the tag of a release. If something fails after the tag, correct it and use the next version. One name must not stand for two contents.
 - Write the notes of a release in English and in Japanese, and put both into the text of the release, English first. The page of the releases on GitHub cannot switch the language. When a script adds a list of changes, one list is enough for both.
 - When a release has a serious problem, do not delete it. Write the problem, the versions that have it, and what to do instead at the top of its notes, in both languages. Publish a corrected version, and link to it. If it is a vulnerability, publish the corrected version first.
+
+### Versions and compatibility
+
+Users want to know whether they can update without changing anything, and whether their data survives. The number and the release notes have to answer that. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working.
+
+| | Until 1.0 | From 1.0 on |
+|---|---|---|
+| Incompatible change | The middle number: `v0.5.0` to `v0.6.0` | The first number: `v1.5.0` to `v2.0.0` |
+| New feature, or the announcement that something goes away | The middle number | The middle number |
+| Only corrections | The last number | The last number |
+| Announcement before something goes away or changes | Not needed. The change can come at once | At least one release that still has it and shows a warning. It goes away when the first number goes up |
+
+Only this table differs before and after 1.0. Until 1.0 the form is still being found, so changes are quick. Version 1.0 is the promise not to break anything without an announcement. All other rules hold from the first release, because the data of the users stays with them.
+
+- **Version 1.0** needs all of this: the requirements with the highest priority are met, the checks with real hardware that they need are done, the documents of the interfaces and their tests are complete, the release before had no incompatible change, and the user agrees. Write here what else has to be true in this project.
+- **What is covered:** what the documents in `docs/interfaces/` describe. Say there also what is not covered. Of a command, the names, options, defaults, exit codes, and JSON output are covered. The wording that it shows to people is not.
+- **Same form, other meaning:** a change of a default, a unit, or a meaning is incompatible, also when nothing looks different.
+- **Corrections:** bringing the behaviour back to what the document says is a correction. Changing what the document promises is not.
+- **Supported environments:** to stop supporting an operating system, a framework, or a version of one is incompatible, because the user has to change their environment.
+- **Numbers of formats:** give saved files, JSON for other programs, and protocols a number of their own from the first release on, apart from the version of the product. Raise it when an older program would read the data wrongly. A new field that can be ignored does not raise it.
+- **Old data:** a new version reads every format that was ever released, also one from before 1.0. To stop reading one is incompatible, and needs a way to convert the data.
+- **Newer data:** refuse a number that the program does not know, and show both numbers. Never guess, and leave the data as it is.
+- **Unknown fields:** ignore them in data that a program writes, so that new fields break nothing. In settings that a person writes, they are an error, because they are usually a typing mistake.
+- **Parts in other repositories:** write which versions of the other part work, and record in one place the combinations that were tested.
+- **Samples:** keep a sample of every released format in the repository. A test reads all of them on each run of the CI.
+- **Release notes:** always have a section about incompatible changes that says what the user has to do. Write "None" when there are none: until 1.0, the number does not tell them apart from new features.
+- **Vulnerabilities:** a correction may break compatibility without an announcement. The rules for the number and the release notes still hold.
 
 ### Checklist before a release
 
@@ -320,7 +391,7 @@ Only the newest release gets fixes. [SECURITY.md](../SECURITY.md) says how to re
 
 - [Dependabot](../.github/dependabot.yml) proposes updates of dependencies and GitHub Actions once a month, in groups. Nothing is merged without a person. If a check fails, leave out only the part that causes it.
 - An update that fixes a known vulnerability comes at once. Look at it first.
-- Support one version of a large base, such as a framework or an operating system, at a time. Raise it in a change of its own, with an issue: read its migration guide, run every test, and record the decision.
+- Support one version of a large base, such as a framework or an operating system, at a time. Raise it in a change of its own, with an issue: read its migration guide, run every test, and record the decision. When users have to change their environment for it, it is an [incompatible change](#versions-and-compatibility).
 
 ## 7. Monthly inspection
 
@@ -392,10 +463,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `d094212373a6c142f12a95730d9291a39ba6aa98736be1e06d74d4b8c77486a0`
+Taken in up to this commit of the template: `5adbdb12f03c524e209255631dbe5ea3d8b3fa022605d47db728e2cad95b3fe6`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/d094212373a6c142f12a95730d9291a39ba6aa98736be1e06d74d4b8c77486a0...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/5adbdb12f03c524e209255631dbe5ea3d8b3fa022605d47db728e2cad95b3fe6...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
