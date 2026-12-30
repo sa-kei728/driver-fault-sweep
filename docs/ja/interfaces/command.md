@@ -57,7 +57,7 @@ python3 -m driver_fault_sweep PROGRAM [PROGRAM ...] [--scenario NAME [--fail K]]
 
 ## 除外リスト
 
-エラーを返さずにもう一度読むなど、ドライバの意図した動作が不合格になることがあります。それを、UTF-8のJSONファイルに書きます。
+エラーを返さずにもう一度読むなど、ドライバの意図した動作が不合格になることがあります。それを、UTF-8のJSONファイルに書きます。無改造のドライバのファイルは [`app/exemptions.json`](../../../app/exemptions.json) です。形式は次のとおりです。
 
 ```json
 {

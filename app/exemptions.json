@@ -1,0 +1,32 @@
+{
+  "exemptions": [
+    {
+      "scenario": "SC-13",
+      "number": 1,
+      "transfer": "0x50 write 3 bytes, first byte 0x0d",
+      "item": "error_return",
+      "reason": "The memory does not answer while it writes a page, so the driver tries again for a few milliseconds on purpose"
+    },
+    {
+      "scenario": "SC-13",
+      "number": 2,
+      "transfer": "0x50 write 16 bytes, first byte 0x10",
+      "item": "error_return",
+      "reason": "The memory does not answer while it writes a page, so the driver tries again for a few milliseconds on purpose"
+    },
+    {
+      "scenario": "SC-13",
+      "number": 3,
+      "transfer": "0x50 write 1 byte, first byte 0x20",
+      "item": "error_return",
+      "reason": "The memory does not answer while it writes a page, so the driver tries again for a few milliseconds on purpose"
+    },
+    {
+      "scenario": "SC-14",
+      "number": 1,
+      "transfer": "0x50 read 20 bytes, first byte 0x0d",
+      "item": "error_return",
+      "reason": "The memory does not answer while it writes a page, so the driver tries again for a few milliseconds on purpose"
+    }
+  ]
+}

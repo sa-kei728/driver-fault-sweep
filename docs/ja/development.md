@@ -2,7 +2,7 @@
 
 [English](../development.md)
 
-Zephyrを用意し、付属のP3T1755、ADT7420、SB-TSI、MCP7940N(メモリの部分)のドライバを試し、P3T1755の手書きのテストと、このツールのテストを動かす手順です。基板とZephyr SDKは不要です。Ubuntuのコンパイラでビルドし、普通のプログラムとして動かします(`native_sim/native/64`)。
+Zephyrを用意し、付属のP3T1755、ADT7420、SB-TSI、MCP7940N(メモリの部分)、AT24のドライバを試し、P3T1755の手書きのテストと、このツールのテストを動かす手順です。基板とZephyr SDKは不要です。Ubuntuのコンパイラでビルドし、普通のプログラムとして動かします(`native_sim/native/64`)。
 
 ## 用意
 
@@ -29,6 +29,12 @@ python3 scripts/zephyr.py sweep
 ```
 
 無改造のドライバでプログラムをビルドし、バスの転送を1つずつ順に失敗させ、結果を示します。管理者権限は要りません。オプション、表、終了コードは、[コマンドのインターフェイス](interfaces/command.md)にあります。
+
+不合格になるドライバがあるので、このコマンドは終了コード1で終わります。CIでは、ドライバの意図した動作のリストと、見つけた問題の一覧も渡します。ほかに何も見つからなければ、終了コード0で終わります。
+
+```sh
+python3 scripts/zephyr.py sweep --exemptions app/exemptions.json --known-problems app/known-problems.json
+```
 
 ## 手書きのテストを動かす
 

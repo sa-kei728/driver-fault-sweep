@@ -72,3 +72,18 @@ void i2c_fault_detach(const struct emul *target)
 {
 	target->bus.i2c->mock_api = NULL;
 }
+
+int i2c_fault_bypass(const struct emul *target, struct i2c_msg *msgs, int num_msgs)
+{
+	return target->bus.i2c->api->transfer(target, msgs, num_msgs, target->bus.i2c->addr);
+}
+
+int i2c_fault_bypass_read(const struct emul *target, uint8_t address, uint8_t *bytes, uint32_t length)
+{
+	struct i2c_msg msgs[] = {
+		{.buf = &address, .len = sizeof(address), .flags = I2C_MSG_WRITE},
+		{.buf = bytes, .len = length, .flags = I2C_MSG_READ | I2C_MSG_RESTART | I2C_MSG_STOP},
+	};
+
+	return i2c_fault_bypass(target, msgs, ARRAY_SIZE(msgs));
+}

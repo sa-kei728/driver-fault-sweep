@@ -25,13 +25,14 @@ class Sweep(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.results = sweep(program(), listing(program()).scenarios)
 
-    # Covers: F02-1
+    # Covers: F02-1, F02-8
     def test_each_transfer_of_each_scenario_fails_once(self) -> None:
         tried = [(pair.scenario, pair.number, pair.outcome) for pair in pairs(self.results)]
         expected = [("SC-1", 1), ("SC-2", 1), ("SC-2", 2), ("SC-4", 1), ("SC-4", 2)]
         expected += [("SC-5", 1), ("SC-6", 1), ("SC-6", 2), ("SC-7", 1), ("SC-7", 2), ("SC-8", 1), ("SC-8", 2)]
         expected += [("SC-9", 1), ("SC-9", 2), ("SC-10", 1), ("SC-10", 2)]
         expected += [(name, number) for name in ("SC-11", "SC-12") for number in (1, 2, 3, 4)]
+        expected += [("SC-13", 1), ("SC-13", 2), ("SC-13", 3), ("SC-14", 1)]
         self.assertEqual(tried, [(*pair, Outcome.FINISHED) for pair in expected])
         for pair in pairs(self.results):
             failed = [transfer.number for transfer in pair.run.transfers if transfer.result == -errno.EIO]
@@ -40,9 +41,9 @@ class Sweep(unittest.TestCase):
     # Covers: F02-2
     def test_a_scenario_without_transfers_counts_no_pair(self) -> None:
         statuses = {result.scenario: result.status for result in self.results}
-        swept = {f"SC-{number}": Status.SWEPT for number in range(1, 13)}
+        swept = {f"SC-{number}": Status.SWEPT for number in range(1, 15)}
         self.assertEqual(statuses, {**swept, "SC-3": Status.NOTHING_TO_FAIL})
-        self.assertEqual(len(pairs(self.results)), 24)
+        self.assertEqual(len(pairs(self.results)), 28)
 
     # Covers: F02-3
     def test_the_order_of_the_pairs_changes_nothing(self) -> None:

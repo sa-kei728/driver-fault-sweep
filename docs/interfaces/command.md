@@ -57,7 +57,7 @@ The first line names the devices that were tried, the board, the version of Zeph
 
 ## Exemptions
 
-A driver may do something on purpose that counts as a failure, such as reading once more instead of returning the error. The list says so, in a JSON file in UTF-8:
+A driver may do something on purpose that counts as a failure, such as reading once more instead of returning the error. The list says so, in a JSON file in UTF-8. [`app/exemptions.json`](../../app/exemptions.json) is the list for the unmodified drivers. The form is:
 
 ```json
 {

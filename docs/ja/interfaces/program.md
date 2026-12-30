@@ -39,7 +39,7 @@ Cの部分(`app/`)は、ドライバを動かし、起きたことを報告し�
 |---|---|---|---|
 | `value_micro` | `prepared`、`operated`、`checked`、`value_set`、`value_read` | 整数。100万分の1℃。または `null` | ドライバがアプリケーションに渡す値。`value_set` では、部品に設定した値。メモリのように、ドライバが値を渡さないときは `null` |
 | `data` | `prepared`、`operated`、`checked`、`value_set`、`value_read` | 文字列。[バイト列](#バイト列) | ドライバがアプリケーションに渡すバイト。`value_set` では、ドライバがこれから書くバイト。バイトを読まないときは空 |
-| `state` | `prepared`、`operated`、`retried`、`checked` | [領域](#バイト列)の配列 | 部品の中で、ドライバが変更できるもの。バスを通さず、エミュレータから直接読む。P3T1755とADT7420では設定レジスタ。MCP7940Nでは、電池のビットもある曜日のレジスタと、メモリの全体。SB-TSIのドライバは何も変更しないので、空 |
+| `state` | `prepared`、`operated`、`retried`、`checked` | [領域](#バイト列)の配列 | 部品の中で、ドライバが変更できるもの。バスを通さず、エミュレータから直接読む。P3T1755とADT7420では設定レジスタ。MCP7940Nでは、電池のビットもある曜日のレジスタと、メモリの全体。AT24では、メモリの全体。SB-TSIのドライバは何も変更しないので、空 |
 | `number` | `transfer` | 1からの整数 | 対象の操作の中で何回目の転送か |
 | `address` | `transfer` | 整数 | バスでの部品のアドレス。領域の `address` は[別の意味](#バイト列) |
 | `direction` | `transfer` | `read` か `write` | 転送の一部でも読み取りなら `read` |

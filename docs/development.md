@@ -2,7 +2,7 @@
 
 [日本語](ja/development.md)
 
-How to prepare Zephyr, try its drivers of the P3T1755, the ADT7420, the SB-TSI, and the memory of the MCP7940N, and run its handwritten tests of the P3T1755 driver and the tests of this tool. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
+How to prepare Zephyr, try its drivers of the P3T1755, the ADT7420, the SB-TSI, the memory of the MCP7940N, and the AT24, and run its handwritten tests of the P3T1755 driver and the tests of this tool. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
 
 ## Prepare
 
@@ -28,7 +28,13 @@ To start again, remove the folder and repeat step 2. For another place, add `--w
 python3 scripts/zephyr.py sweep
 ```
 
-This builds a program with the unmodified driver, fails each of its bus transfers in turn, and shows the results. It needs no administrator rights. [The interface of the command](interfaces/command.md) describes the options, the table, and the exit codes.
+This builds a program with the unmodified drivers, fails each of their bus transfers in turn, and shows the results. It needs no administrator rights. [The interface of the command](interfaces/command.md) describes the options, the table, and the exit codes.
+
+Some drivers fail, so this ends with the exit code 1. The CI also gives it the list of what the drivers do on purpose, and the list of their known problems. It then ends with 0, as long as nothing else is found:
+
+```sh
+python3 scripts/zephyr.py sweep --exemptions app/exemptions.json --known-problems app/known-problems.json
+```
 
 ## Run the handwritten tests
 
