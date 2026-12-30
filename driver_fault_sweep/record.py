@@ -12,6 +12,9 @@ from driver_fault_sweep.report import KnownProblems, Report
 from driver_fault_sweep.sweep import Result
 from driver_fault_sweep.trials import in_all, not_passed_in, overall
 
+# docs/interfaces/command.md says when to raise it, and what the forms before it looked like.
+FORMAT = 3
+
 
 def judgement_as_json(judgement: Judgement) -> dict[str, str]:
     return {"verdict": judgement.verdict.value, "reason": judgement.reason}
@@ -117,6 +120,7 @@ def known_as_json(known: KnownProblems | None) -> list[dict[str, Any]] | None:
 def as_json(report: Report) -> dict[str, Any]:
     """Everything that the table shows, and the record of each run."""
     return {
+        "format": FORMAT,
         "zephyr": report.listing.zephyr,
         "board": report.listing.board,
         "builds": report.builds(),
