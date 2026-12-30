@@ -80,6 +80,17 @@ P3T1755、ADT7420、SB-TSI、MCP7940N、AT24の無改造のドライバは、総
 | `skips_last_byte` | 正常系の確認だけ。末尾の1バイトと全体 |
 | `stops_writing` | 書き込みに失敗した後の `RECOVERY` |
 
+## 修正したドライバ
+
+`tests/native_sim/corrected_drivers/` には、問題のある2つのドライバのそれぞれを修正する差分があります。差分を当てたドライバは、総当たりと正常系の確認の自分の組すべてに、2つのビルドの両方で合格します。不合格の原因が、部品やシナリオではなくドライバの問題であることを、これで示します。
+
+| 差分 | 修正の内容 |
+|---|---|
+| `sb_tsi` | 温度の2つのバイトを両方読めたときだけ、温度を保存する |
+| `mcp7940n` | 曜日のレジスタを読めないときは、エラーを返し、何も書き込まない |
+
+この差分はテストだけで使います。`sweep` が試すのは、いつもZephyrの無改造のドライバです。
+
 ## 受け入れ
 
-`docs/requirements.md` のF03-1からF03-25、F07-1からF07-3です。テストは `tests/native_sim/test_broken_drivers.py` と `tests/test_judgement.py`、正常系の確認の実行のテストは `tests/test_normal.py`、2つの一覧のテストは `tests/native_sim/test_command.py` と `tests/test_failure_lists.py` にあり、動かし方は[開発環境](../development.md)にあります。
+`docs/requirements.md` のF03-1からF03-25、F07-1からF07-4です。テストは `tests/native_sim/test_broken_drivers.py` と `tests/test_judgement.py`、正常系の確認の実行のテストは `tests/test_normal.py`、2つの一覧のテストは `tests/native_sim/test_command.py` と `tests/test_failure_lists.py` にあり、動かし方は[開発環境](../development.md)にあります。

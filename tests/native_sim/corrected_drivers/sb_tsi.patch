@@ -1,0 +1,33 @@
+The driver stores the temperature only when it has read both of its bytes.
+--- a/drivers/sensor/amd_sb_tsi/sb_tsi.c
++++ b/drivers/sensor/amd_sb_tsi/sb_tsi.c
+@@ -30,6 +30,8 @@
+ {
+ 	struct sb_tsi_data *data = dev->data;
+ 	const struct sb_tsi_config *config = dev->config;
++	uint8_t sample_int;
++	uint8_t sample_dec;
+ 	int res;
+ 
+ 	if (chan != SENSOR_CHAN_ALL && chan != SENSOR_CHAN_AMBIENT_TEMP) {
+@@ -40,15 +42,18 @@
+ 	 * ReadOrder specifies the order for atomically reading the temp.
+ 	 * The reset value is 0, which means reading Int latches Dec.
+ 	 */
+-	res = i2c_reg_read_byte_dt(&config->i2c, SB_TSI_TEMP_INT, &data->sample_int);
++	res = i2c_reg_read_byte_dt(&config->i2c, SB_TSI_TEMP_INT, &sample_int);
+ 	if (res) {
+ 		return res;
+ 	}
+ 
+-	res = i2c_reg_read_byte_dt(&config->i2c, SB_TSI_TEMP_DEC, &data->sample_dec);
++	res = i2c_reg_read_byte_dt(&config->i2c, SB_TSI_TEMP_DEC, &sample_dec);
+ 	if (res) {
+ 		return res;
+ 	}
++
++	data->sample_int = sample_int;
++	data->sample_dec = sample_dec;
+ 
+ 	return 0;
+ }

@@ -1,6 +1,7 @@
 """Builds the programs that the tests need, each of them once.
 
-Uninitialized variables are 0 in all of them, except in one with the drivers of Zephyr as they are.
+Uninitialized variables are 0 in all of them. The drivers of Zephyr as they are, and the corrected ones, have a second
+program with other values in these variables.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from driver_fault_sweep.program import FILLS, Operated, Run, build
 
 PATCHES = Path(__file__).resolve().parent / "broken_drivers"
 ZERO, PATTERN = FILLS
+CORRECTIONS = PATCHES.parent / "corrected_drivers"
 UNMODIFIED = "unmodified"
 UNMODIFIED_PATTERN = "unmodified_pattern"
 # The drivers as they are, next to a device that has no scenario.
@@ -24,9 +26,14 @@ OVERLAY = Path(__file__).resolve().parent / f"{MORE_DEVICES}.overlay"
 BUILDS_AT_ONCE = 4
 
 
+def corrected(patch: Path, fill: str) -> str:
+    """The name of the program with a corrected driver."""
+    return f"corrected_{patch.stem}_{fill}"
+
+
 @functools.cache
 def builds() -> dict[str, Future[Path]]:
-    """Starts to build all programs: the drivers of Zephyr as they are, and with each of the patches."""
+    """Starts to build all programs: the drivers of Zephyr as they are, broken, and corrected."""
     folder = Path(os.environ["DRIVER_FAULT_SWEEP_BUILD"])
     more_devices = {**os.environ, "EXTRA_DTC_OVERLAY_FILE": str(OVERLAY)}
     with ThreadPoolExecutor(BUILDS_AT_ONCE) as pool:
@@ -41,6 +48,11 @@ def builds() -> dict[str, Future[Path]]:
             UNMODIFIED_PATTERN: start(UNMODIFIED_PATTERN, fill=PATTERN),
             MORE_DEVICES: start(MORE_DEVICES, more_devices),
             **{patch.stem: start(patch.stem, patch=patch) for patch in PATCHES.glob("*.patch")},
+            **{
+                corrected(patch, fill): start(corrected(patch, fill), fill=fill, patch=patch)
+                for patch in CORRECTIONS.glob("*.patch")
+                for fill in FILLS
+            },
         }
 
 

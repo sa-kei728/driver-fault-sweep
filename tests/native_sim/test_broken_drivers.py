@@ -1,4 +1,4 @@
-"""Tests the judgement with the unmodified drivers, and with those of the P3T1755 and the MCP7940N broken on purpose.
+"""Tests the judgement with the unmodified drivers, with drivers broken on purpose, and with corrected ones.
 
 These tests build programs for native_sim, so they need Ubuntu and Zephyr:
   python3 scripts/zephyr.py tool-tests
@@ -12,11 +12,11 @@ import time
 import unittest
 from pathlib import Path
 
-from programs import PATCHES, UNMODIFIED, UNMODIFIED_PATTERN, operated, program
+from programs import CORRECTIONS, PATCHES, UNMODIFIED, UNMODIFIED_PATTERN, corrected, operated, program
 
 from driver_fault_sweep.judgement import Item, Judged, Judgement, Verdict, judge, judge_values
 from driver_fault_sweep.normal import try_values
-from driver_fault_sweep.program import TIME_LIMIT, listing
+from driver_fault_sweep.program import FILLS, TIME_LIMIT, listing
 from driver_fault_sweep.sweep import sweep
 
 Name = tuple[str, int]
@@ -34,6 +34,8 @@ KNOWN: dict[str, dict[Name, set[Item]]] = {
     UNMODIFIED: {MIXTURE: {Item.REMAINING_VALUE}, KEEP_BIT: GARBAGE, **RETRIED},
     UNMODIFIED_PATTERN: {MIXTURE: {Item.REMAINING_VALUE}, SET_BIT: GARBAGE, **RETRIED},
 }
+# The scenarios of the drivers that tests/native_sim/corrected_drivers/ corrects, and how many pairs they have.
+CORRECTED = {"sb_tsi": ({"SC-8"}, 2), "mcp7940n": ({"SC-9", "SC-10", "SC-11", "SC-12"}, 12)}
 # The pairs in which the read of the temperature fails, and the one in which a one-shot reading cannot start.
 READS: tuple[Name, ...] = (("SC-1", 1), ("SC-2", 2))
 START: Name = ("SC-2", 1)
@@ -245,6 +247,23 @@ class BrokenDriver(unittest.TestCase):
         names = [patch.stem for patch in PATCHES.glob("*.patch")]
         alone = {frozenset(items) for name in names for items in failures(name).values() if len(items) == 1}
         self.assertEqual(alone, {frozenset({item}) for item in ALL})
+
+
+class CorrectedDriver(unittest.TestCase):
+    # Covers: F07-4
+    def test_passes_every_pair_of_its_device(self) -> None:
+        self.assertEqual({patch.stem for patch in CORRECTIONS.glob("*.patch")}, set(CORRECTED))
+        for patch in CORRECTIONS.glob("*.patch"):
+            scenarios, count = CORRECTED[patch.stem]
+            for fill in FILLS:
+                build = corrected(patch, fill)
+                pairs = {name: pair for name, pair in judged(build).items() if name[0] in scenarios}
+                self.assertEqual(len(pairs), count)
+                for name, pair in pairs.items():
+                    with self.subTest(build=build, pair=name):
+                        found = {item: judgement.verdict for item, judgement in pair.judgements.items()}
+                        self.assertEqual(found, dict.fromkeys(Item, Verdict.PASSED))
+                self.assertEqual(value_failures(build), {})
 
 
 if __name__ == "__main__":

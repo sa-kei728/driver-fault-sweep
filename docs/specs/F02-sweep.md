@@ -44,7 +44,7 @@ It fulfils REQ-006 to REQ-013 and REQ-044 in `docs/requirements.md`.
 | `app/src/memory.c`: fills a memory, writes a range, and reads it back | Only that it is a memory |
 | `app/src/p3t1755.c`, `app/src/adt7420.c`, `app/src/sb_tsi.c`, `app/src/mcp7940n.c`, `app/src/at24.c`: the scenarios of each part | Yes |
 
-To see what the tool does with a driver that has a fault, `app/CMakeLists.txt` takes a patch as `DRIVER_PATCH`. The patch changes one file of a driver. The build puts it on a copy in its own folder, and builds that copy instead of the file. The source of Zephyr stays as it is. The patches are in `tests/native_sim/broken_drivers/`.
+To see what the tool does with a driver that has a fault, `app/CMakeLists.txt` takes a patch as `DRIVER_PATCH`. The patch changes one file of a driver. The build puts it on a copy in its own folder, and builds that copy instead of the file. The source of Zephyr stays as it is. The patches are in `tests/native_sim/broken_drivers/`, and those that correct a driver in `tests/native_sim/corrected_drivers/`.
 
 ## Acceptance
 

@@ -80,6 +80,17 @@ The last four, SC-13 with k=1 to 3 and SC-14 with k=1, fail only `ERROR_RETURN`,
 | `skips_last_byte` | Only the normal check, at the last byte and at the whole memory |
 | `stops_writing` | `RECOVERY`, after a failed write |
 
+## Corrected Drivers
+
+`tests/native_sim/corrected_drivers/` has a patch for each of the two drivers with a problem. With it, the driver passes all its pairs of the sweep and of the normal checks, in both builds. This shows that the judgement fails because of the problem, and not because of the device or the scenario.
+
+| Patch | What it corrects |
+|---|---|
+| `sb_tsi` | The driver stores the temperature only when it has read both of its bytes |
+| `mcp7940n` | The driver returns the error when it cannot read the register of the weekday, and writes nothing |
+
+These patches are only for the tests. `sweep` always tries the drivers of Zephyr as they are.
+
 ## Acceptance
 
-F03-1 to F03-25, and F07-1 to F07-3 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_broken_drivers.py` and `tests/test_judgement.py`, those of the runs of normal checks in `tests/test_normal.py`, those of the two lists in `tests/native_sim/test_command.py` and `tests/test_failure_lists.py`, and [the development environment](../development.md) says how to run them.
+F03-1 to F03-25, and F07-1 to F07-4 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_broken_drivers.py` and `tests/test_judgement.py`, those of the runs of normal checks in `tests/test_normal.py`, those of the two lists in `tests/native_sim/test_command.py` and `tests/test_failure_lists.py`, and [the development environment](../development.md) says how to run them.
