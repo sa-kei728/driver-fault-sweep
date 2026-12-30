@@ -12,7 +12,7 @@ from enum import Enum
 from typing import Any
 
 from driver_fault_sweep.devices import Device
-from driver_fault_sweep.exemptions import Exemption
+from driver_fault_sweep.failure_lists import Listed
 from driver_fault_sweep.judgement import Item, Judged, JudgedValue, Judgement, Verdict
 from driver_fault_sweep.program import Listing, describe, in_units
 from driver_fault_sweep.sweep import Result, Status
@@ -21,7 +21,8 @@ EXIT_PASSED = 0
 EXIT_FAILED = 1
 EXIT_NOT_TESTED = 2
 
-HEAD = ("Scenario", "k", "Failed transfer", "Returned", "Error return", "Recovery", "Time", "Normal", "Reason")
+ITEM_HEAD = tuple(item.value.capitalize() for item in Item)
+HEAD = ("Scenario", "k", "Failed transfer", "Returned", *ITEM_HEAD, "Normal", "Reason")
 DEVICE_HEAD = ("Device", "Address", "Scenarios", "Normal checks")
 PART_HEAD = ("Part", "Failed transfers", "Normal checks")
 NOTHING = "-"
@@ -40,6 +41,15 @@ class Overall(Enum):
 
 
 @dataclass(frozen=True)
+class KnownProblems:
+    """The list of the known problems next to what failed. Those of pairs that were not tried are left out."""
+
+    found: tuple[Listed, ...]
+    not_found: tuple[Listed, ...]
+    new: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Report:
     """What was tried, with the judgements of all pairs, and all devices, tried or not."""
 
@@ -47,8 +57,10 @@ class Report:
     devices: tuple[Device, ...]
     results: tuple[Result, ...]
     judged: tuple[Judged, ...]
-    exemptions: tuple[Exemption, ...] = ()
+    exemptions: tuple[Listed, ...] = ()
     values: tuple[JudgedValue, ...] = ()
+    # Without a list, each failure counts.
+    known: tuple[Listed, ...] | None = None
 
     def pairs(self, scenario: str) -> tuple[Judged, ...]:
         return tuple(judged for judged in self.judged if judged.pair.scenario == scenario)
@@ -65,7 +77,7 @@ class Report:
         tried = {result.scenario for result in self.results} | {value.pair.check for value in self.values}
         return {one.name: one.device for one in self.listing.everything() if one.name in tried}
 
-    def exemptions_used(self) -> dict[Exemption, bool]:
+    def exemptions_used(self) -> dict[Listed, bool]:
         """Whether each exemption had a failure to exempt. Those of pairs that were not tried are left out."""
         tried = {(judged.pair.scenario, judged.pair.number): judged.judgements for judged in self.judged}
         used = {}
@@ -75,6 +87,37 @@ class Report:
                 found = judgements.get(exemption.item)
                 used[exemption] = found is not None and found.verdict is Verdict.EXEMPT
         return used
+
+    def failures(self) -> dict[tuple[str, int, Item], str]:
+        return {
+            (judged.pair.scenario, judged.pair.number, item): judgement.reason
+            for judged in self.judged
+            for item, judgement in judged.judgements.items()
+            if judgement.verdict is Verdict.FAILED
+        }
+
+    def known_problems(self) -> KnownProblems | None:
+        if self.known is None:
+            return None
+        failures = self.failures()
+        tried = {(judged.pair.scenario, judged.pair.number) for judged in self.judged}
+        known = {(one.scenario, one.number, one.item): one for one in self.known if (one.scenario, one.number) in tried}
+        new = [
+            f"{scenario}, k={number}, {item.value}: {first_line(reason)}"
+            for (scenario, number, item), reason in failures.items()
+            if (scenario, number, item) not in known
+        ]
+        # The list has no place for them, because an unmodified driver has to read right without a fault.
+        new += [
+            f"{value.pair.check}, value {in_units(value.pair.value_micro)}: {first_line(value.judgement.reason)}"
+            for value in self.values
+            if value.judgement and value.judgement.verdict is Verdict.FAILED
+        ]
+        return KnownProblems(
+            tuple(one for key, one in known.items() if key in failures),
+            tuple(one for key, one in known.items() if key not in failures),
+            tuple(new),
+        )
 
 
 def overall(judged: Judged) -> Overall:
@@ -91,11 +134,16 @@ def overall_value(value: JudgedValue) -> Overall:
 
 
 def exit_code(report: Report) -> int:
-    """What could not be tested counts more than what failed. Nothing to try at all is not a success either."""
+    """What could not be tested counts more than what failed. Nothing to try at all is not a success either.
+
+    With a list of the known problems, a difference to it counts, and not a failure.
+    """
     found = {*map(overall, report.judged), *map(overall_value, report.values)}
     not_ready = any(result.status is Status.NOT_READY for result in report.results)
     if not_ready or not found or found & {Overall.TEST_ERROR, Overall.NOT_READY}:
         return EXIT_NOT_TESTED
+    if known := report.known_problems():
+        return EXIT_FAILED if known.not_found or known.new else EXIT_PASSED
     return EXIT_FAILED if Overall.FAILED in found else EXIT_PASSED
 
 
@@ -182,14 +230,26 @@ def aligned(lines: Iterable[tuple[str, ...]]) -> Iterator[str]:
         yield "  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip()
 
 
-def exemption_lines(report: Report) -> Iterator[str]:
+def with_reasons(entries: Iterable[Listed]) -> tuple[str, ...]:
     """The reasons are there each time, so that somebody notices when there are more and more."""
+    return tuple(f"{entry}: {entry.reason}" for entry in entries)
+
+
+def list_lines(report: Report) -> Iterator[str]:
     used = report.exemptions_used()
-    for title, wanted in (("Exemptions used", True), ("Exemptions not used", False)):
-        listed = [exemption for exemption, is_used in used.items() if is_used is wanted]
-        if listed:
-            yield from ("", f"{title}: {len(listed)}")
-            yield from (f"{exemption}: {exemption.reason}" for exemption in listed)
+    parts = [
+        ("Exemptions used", with_reasons(one for one, is_used in used.items() if is_used)),
+        ("Exemptions not used", with_reasons(one for one, is_used in used.items() if not is_used)),
+    ]
+    if known := report.known_problems():
+        parts += [
+            ("Known problems found", with_reasons(known.found)),
+            ("Known problems NOT FOUND", with_reasons(known.not_found)),
+            ("NEW problems, not in the list", known.new),
+        ]
+    for title, lines in parts:
+        if lines:
+            yield from ("", f"{title}: {len(lines)}", *lines)
 
 
 def summary(report: Report) -> tuple[str, str]:
@@ -214,7 +274,7 @@ def table(report: Report) -> str:
     title = f"{tried} on {listing.board}, Zephyr {listing.zephyr}"
     tables = ((DEVICE_HEAD, *device_rows(report)), (HEAD, *rows(report)), (PART_HEAD, *part_rows(report)))
     lines = (line for one in tables for line in ("", *aligned(one)))
-    return "\n".join((title, *lines, "", *summary(report), *exemption_lines(report)))
+    return "\n".join((title, *lines, "", *summary(report), *list_lines(report)))
 
 
 def judgement_as_json(judgement: Judgement) -> dict[str, str]:
@@ -264,8 +324,15 @@ def device_as_json(report: Report, device: Device) -> dict[str, Any]:
     return {**asdict(device), "scenarios": report.scenarios_of(device), "normal_checks": report.checks_of(device)}
 
 
-def exemption_as_json(exemption: Exemption, used: bool) -> dict[str, Any]:
-    return {**asdict(exemption), "item": exemption.item.name.lower(), "used": used}
+def listed_as_json(entry: Listed, **more: bool) -> dict[str, Any]:
+    return {**asdict(entry), "item": entry.item.name.lower(), **more}
+
+
+def known_as_json(known: KnownProblems | None) -> list[dict[str, Any]] | None:
+    if known is None:
+        return None
+    parts = ((known.found, True), (known.not_found, False))
+    return [listed_as_json(entry, found=found) for entries, found in parts for entry in entries]
 
 
 def as_json(report: Report) -> dict[str, Any]:
@@ -288,5 +355,6 @@ def as_json(report: Report) -> dict[str, Any]:
         "devices": [device_as_json(report, device) for device in report.devices],
         "scenarios": scenarios,
         "normal_checks": checks_as_json(report),
-        "exemptions": [exemption_as_json(exemption, used) for exemption, used in report.exemptions_used().items()],
+        "exemptions": [listed_as_json(exemption, used=used) for exemption, used in report.exemptions_used().items()],
+        "known_problems": known_as_json(report.known_problems()),
     }

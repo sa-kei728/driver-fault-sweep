@@ -2,7 +2,7 @@
 
 [English](../development.md)
 
-Zephyrを用意し、付属のP3T1755とADT7420のドライバを試し、P3T1755の手書きのテストと、このツールのテストを動かす手順です。基板とZephyr SDKは不要です。Ubuntuのコンパイラでビルドし、普通のプログラムとして動かします(`native_sim/native/64`)。
+Zephyrを用意し、付属のP3T1755、ADT7420、SB-TSIのドライバを試し、P3T1755の手書きのテストと、このツールのテストを動かす手順です。基板とZephyr SDKは不要です。Ubuntuのコンパイラでビルドし、普通のプログラムとして動かします(`native_sim/native/64`)。
 
 ## 用意
 

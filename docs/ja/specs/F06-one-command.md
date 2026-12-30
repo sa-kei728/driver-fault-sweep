@@ -6,7 +6,7 @@
 
 手順の多い試験は、だれも動かさなくなります。1つのコマンドで、プログラムをビルドし、結果を示します。CIも同じコマンドを使うので、手元との違いを探さずに済みます。
 
-`docs/requirements.md` のREQ-034からREQ-036と、ビルドの失敗についてのREQ-028を満たします。
+`docs/requirements.md` のREQ-034からREQ-036、REQ-047と、ビルドの失敗についてのREQ-028を満たします。
 
 ## 動作
 
@@ -16,6 +16,7 @@
 - ツールのオプションを、そのまま受け取って渡します。ツールに新しいオプションを足せば、ここでも使えます。
 - ビルドに失敗したときと、Zephyrがないときは、2で終わります。1にすると、CIがドライバのせいにするためです。
 - ビルドについての知らせは、エラー出力に出します。標準出力は結果だけです。
+- CIは、[見つけた問題の一覧](../interfaces/command.md#見つけた問題の一覧)の `app/known-problems.json` をコマンドに渡します。新しい問題があるときも、分かっている問題が解消したときも、チェックが失敗します。一覧を渡さなければ、分かっている問題だけでも終了コード1で終わります。
 - 管理者権限が要るのは、環境を用意するときに1回だけ入れる、Ubuntuのパッケージだけです。コマンドには、管理者権限も基板も要りません。
 
 ## 構成
@@ -24,8 +25,9 @@
 |---|---|
 | `scripts/zephyr.py`: Zephyrを探し、ビルドを始め、ツールを呼ぶ | はい。Zephyrのどのテストが要るかだけ |
 | `driver_fault_sweep/program.py`: プログラムをビルドする | いいえ |
-| `.github/workflows/zephyr.yml`: 同じコマンドを呼ぶ | いいえ |
+| `.github/workflows/zephyr.yml`: 見つけた問題の一覧を渡して、同じコマンドを呼ぶ | いいえ |
+| `app/known-problems.json`: 無改造のドライバで見つけた問題 | はい |
 
 ## 受け入れ条件
 
-`docs/requirements.md` のF06-1からF06-3です。テストは `tests/native_sim/test_one_command.py` にあり、動かし方は[開発環境](../development.md)にあります。テストは、どのコンピューターでも同じ判定になることを求め、開発者の手元とCIの両方で動きます。
+`docs/requirements.md` のF06-1からF06-4です。テストは `tests/native_sim/test_one_command.py`、見つけた問題の一覧のテストは `tests/native_sim/test_command.py` と `tests/test_failure_lists.py` にあり、動かし方は[開発環境](../development.md)にあります。テストは、どのコンピューターでも同じ判定になることを求め、開発者の手元とCIの両方で動きます。

@@ -38,7 +38,7 @@ Each event is one line on the standard output: `@ `, and then a JSON object. Oth
 | Field | Events | Type and unit | Meaning |
 |---|---|---|---|
 | `value_micro` | `prepared`, `operated`, `checked`, `value_set`, `value_read` | whole number, millionths of a degree Celsius | The value that the driver gives to an application. In `value_set`, the value that the device was given |
-| `state` | `prepared`, `operated`, `retried` | whole number | What the driver has set in the device, read from the emulator. For the P3T1755 and the ADT7420, the configuration register |
+| `state` | `prepared`, `operated`, `retried` | whole number | What the driver has set in the device, read from the emulator. For the P3T1755 and the ADT7420, the configuration register. For the SB-TSI always 0, because its driver sets nothing |
 | `number` | `transfer` | whole number from 1 | The place of the transfer in the operation |
 | `address` | `transfer` | whole number | The address of the device on the bus |
 | `direction` | `transfer` | `read` or `write` | `read` when any part of the transfer reads |

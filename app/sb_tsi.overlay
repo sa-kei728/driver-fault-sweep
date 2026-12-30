@@ -1,0 +1,7 @@
+/* Zephyr has no devicetree for this device on native_sim. No other device here uses the address. */
+&i2c0 {
+	sb_tsi: sb-tsi@4c {
+		compatible = "amd,sb-tsi";
+		reg = <0x4c>;
+	};
+};

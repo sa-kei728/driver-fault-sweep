@@ -1,0 +1,11 @@
+{
+  "known_problems": [
+    {
+      "scenario": "SC-8",
+      "number": 2,
+      "transfer": "0x4c read 1 byte, first byte 0x10",
+      "item": "remaining_value",
+      "reason": "The driver stores the whole degrees before it reads the fraction, so an error leaves a mixture of two temperatures"
+    }
+  ]
+}

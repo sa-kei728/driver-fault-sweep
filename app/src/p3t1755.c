@@ -30,7 +30,7 @@ static uint32_t configuration(const struct emul *emul)
 
 static int prepare(const struct emul *emul)
 {
-	return temperature_prepare(emul, set_temperature);
+	return temperature_prepare(emul, set_temperature, FIRST_TEMPERATURE, SECOND_TEMPERATURE);
 }
 
 static int prepare_resume(const struct emul *emul)

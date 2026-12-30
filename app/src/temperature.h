@@ -17,6 +17,16 @@
 /* Gives the device a temperature, through the emulator. */
 typedef int (*temperature_set_t)(const struct emul *emul, int64_t micro);
 
+/* The temperatures that a device can give, in millionths of a degree. */
+struct temperature_range {
+	int64_t lowest;
+	int64_t highest;
+	int64_t step;
+};
+
+/* Gives the device a temperature through the interface that most emulators of sensors have. */
+int temperature_set_channel(const struct emul *emul, int64_t micro, const struct temperature_range *range);
+
 int temperature_fetch(const struct emul *emul);
 int temperature_suspend(const struct emul *emul);
 int temperature_resume(const struct emul *emul);
@@ -28,7 +38,7 @@ int temperature_value(const struct emul *emul, int64_t *micro);
 int temperature_read(const struct emul *emul, int64_t *micro);
 
 /* Reads the first temperature, and gives the device the second one. */
-int temperature_prepare(const struct emul *emul, temperature_set_t set);
+int temperature_prepare(const struct emul *emul, temperature_set_t set, int64_t first, int64_t second);
 
 /* Gives the device the third temperature, and fetches it. */
 int temperature_check(const struct emul *emul, temperature_set_t set);

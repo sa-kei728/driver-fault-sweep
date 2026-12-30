@@ -7,6 +7,7 @@ set(ADT7420_DRIVER $ENV{ZEPHYR_BASE}/drivers/sensor/adi/adt7420)
 # Zephyr would find this file by itself only for the 32-bit board, and only in its own test.
 list(APPEND EXTRA_DTC_OVERLAY_FILE ${P3T1755_TEST}/boards/native_sim.overlay)
 list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/adt7420.overlay)
+list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/sb_tsi.overlay)
 
 # A difference to the driver of Zephyr, to see what the tool says about a driver with a fault in it.
 set(DRIVER_PATCH "" CACHE FILEPATH "Build the driver with this patch")
@@ -23,6 +24,7 @@ target_sources(app PRIVATE
   src/temperature.c
   src/p3t1755.c
   src/adt7420.c
+  src/sb_tsi.c
   ${P3T1755_TEST}/src/p3t1755_emul.c)
 target_include_directories(app PRIVATE ${P3T1755_TEST}/src ${P3T1755_DRIVER} ${ADT7420_DRIVER})
 

@@ -38,7 +38,7 @@ Cの部分(`app/`)は、ドライバを動かし、起きたことを報告し�
 | 項目 | 出来事 | 型と単位 | 意味 |
 |---|---|---|---|
 | `value_micro` | `prepared`、`operated`、`checked`、`value_set`、`value_read` | 整数。100万分の1℃ | ドライバがアプリケーションに渡す値。`value_set` では、部品に設定した値 |
-| `state` | `prepared`、`operated`、`retried` | 整数 | ドライバが部品に設定したもの。エミュレータから直接読む。P3T1755とADT7420では設定レジスタ |
+| `state` | `prepared`、`operated`、`retried` | 整数 | ドライバが部品に設定したもの。エミュレータから直接読む。P3T1755とADT7420では設定レジスタ。SB-TSIのドライバは何も設定しないので、常に0 |
 | `number` | `transfer` | 1からの整数 | 対象の操作の中で何回目の転送か |
 | `address` | `transfer` | 整数 | バスでの部品のアドレス |
 | `direction` | `transfer` | `read` か `write` | 転送の一部でも読み取りなら `read` |

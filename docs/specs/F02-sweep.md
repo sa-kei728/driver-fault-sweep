@@ -38,7 +38,7 @@ It fulfils REQ-006 to REQ-013 in `docs/requirements.md`.
 | `driver_fault_sweep/sweep.py`: counts, goes through the pairs, and says how each went | No |
 | `driver_fault_sweep/program.py`: the time limit, and the report of a program that did not come to its end | No |
 | `app/src/temperature.c`: the operations of the scenarios, and the temperatures that they expect, for all temperature sensors | Only that it is a temperature sensor |
-| `app/src/p3t1755.c`, `app/src/adt7420.c`: the scenarios of each part | Yes |
+| `app/src/p3t1755.c`, `app/src/adt7420.c`, `app/src/sb_tsi.c`: the scenarios of each part | Yes |
 
 To see what the tool does with a driver that has a fault, `app/CMakeLists.txt` takes a patch as `DRIVER_PATCH`. It puts the patch on a copy of the driver in the folder of the build, and builds that copy instead. The source of Zephyr stays as it is. The patches are in `tests/native_sim/broken_drivers/`.
 

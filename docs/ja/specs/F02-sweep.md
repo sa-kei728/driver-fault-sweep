@@ -38,7 +38,7 @@
 | `driver_fault_sweep/sweep.py`: 転送を数え、組を順に試し、それぞれの終わり方を示す | 知らない |
 | `driver_fault_sweep/program.py`: 時間の制限と、最後まで進まなかったプログラムの報告 | 知らない |
 | `app/src/temperature.c`: 温度センサーに共通の、シナリオの操作と、そこで期待する温度 | 温度センサーであることだけ |
-| `app/src/p3t1755.c`、`app/src/adt7420.c`: 部品ごとのシナリオ | 知っている |
+| `app/src/p3t1755.c`、`app/src/adt7420.c`、`app/src/sb_tsi.c`: 部品ごとのシナリオ | 知っている |
 
 欠陥のあるドライバでツールの反応を見るために、`app/CMakeLists.txt` は `DRIVER_PATCH` で差分を受け取ります。ビルドのフォルダに作ったドライバのコピーに差分を当て、元のドライバの代わりにビルドします。Zephyrのソースは変わりません。差分は `tests/native_sim/broken_drivers/` にあります。
 

@@ -1,10 +1,7 @@
 /* The temperature sensor ADT7420. docs/requirements.md lists its scenarios and its normal checks. */
 
-#include <errno.h>
-
-#include <zephyr/drivers/emul_sensor.h>
+#include <zephyr/drivers/i2c.h>
 #include <zephyr/drivers/sensor.h>
-#include <zephyr/dsp/types.h>
 #include <zephyr/sys/util.h>
 
 #include "adt7420.h"
@@ -18,19 +15,12 @@
 /* The data sheet gives this range. The emulator would also take others. */
 #define LOWEST     MICRO(-40)
 #define HIGHEST    MICRO(150)
-/* 2 to the power of this is the first whole number above the range. */
-#define Q31_SHIFT  8
 
 static int set_temperature(const struct emul *emul, int64_t micro)
 {
-	const struct sensor_chan_spec channel = {.chan_type = SENSOR_CHAN_AMBIENT_TEMP, .chan_idx = 0};
-	q31_t value;
+	static const struct temperature_range range = {.lowest = LOWEST, .highest = HIGHEST, .step = STEP_MICRO};
 
-	if (micro % STEP_MICRO != 0 || !IN_RANGE(micro, LOWEST, HIGHEST)) {
-		return -ERANGE;
-	}
-	value = (q31_t)(micro * (1LL << (31 - Q31_SHIFT)) / MICRO(1));
-	return emul_sensor_backend_set_channel(emul, channel, &value, Q31_SHIFT);
+	return temperature_set_channel(emul, micro, &range);
 }
 
 static uint32_t configuration(const struct emul *emul)
@@ -43,7 +33,7 @@ static uint32_t configuration(const struct emul *emul)
 
 static int prepare(const struct emul *emul)
 {
-	return temperature_prepare(emul, set_temperature);
+	return temperature_prepare(emul, set_temperature, FIRST_TEMPERATURE, SECOND_TEMPERATURE);
 }
 
 static int prepare_resume(const struct emul *emul)

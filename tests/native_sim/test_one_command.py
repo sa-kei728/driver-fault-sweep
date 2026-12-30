@@ -12,12 +12,14 @@ from typing import Any
 from driver_fault_sweep.report import EXIT_NOT_TESTED, EXIT_PASSED
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-COMMAND = "python3 scripts/zephyr.py sweep"
+KNOWN_PROBLEMS = "app/known-problems.json"
+COMMAND = f"python3 scripts/zephyr.py sweep --known-problems {KNOWN_PROBLEMS}"
 WORKFLOW = ROOT / ".github/workflows/zephyr.yml"
 # These tests run on the computer of a developer and in the CI, so both have to come to these judgements.
-PASSED = {"error_return": "passed", "recovery": "passed", "time": "passed"}
-TRANSFERS = {"SC-1": 1, "SC-2": 2, "SC-4": 2, "SC-5": 1, "SC-6": 2, "SC-7": 2}
+PASSED = {"error_return": "passed", "recovery": "passed", "time": "passed", "remaining_value": "passed"}
+TRANSFERS = {"SC-1": 1, "SC-2": 2, "SC-4": 2, "SC-5": 1, "SC-6": 2, "SC-7": 2, "SC-8": 2}
 JUDGED = {(scenario, number + 1): PASSED for scenario, count in TRANSFERS.items() for number in range(count)}
+JUDGED["SC-8", 2] = {**PASSED, "remaining_value": "failed"}
 
 
 def sweep(*options: object, **variables: str) -> "subprocess.CompletedProcess[str]":
@@ -46,11 +48,19 @@ class OneCommand(unittest.TestCase):
             used, sudo, results = folder / "used", folder / "sudo", folder / "results.json"
             sudo.write_text(f"#!/bin/sh\ntouch '{used}'\nexit 1\n", encoding="utf-8")
             sudo.chmod(0o755)
-            done = sweep("--json", results, PATH=f"{folder}{os.pathsep}{os.environ['PATH']}")
+            done = sweep(
+                "--known-problems",
+                ROOT / KNOWN_PROBLEMS,
+                "--json",
+                results,
+                PATH=f"{folder}{os.pathsep}{os.environ['PATH']}",
+            )
             self.assertEqual(done.returncode, EXIT_PASSED, done.stderr)
             self.assertFalse(used.exists())
             self.assertEqual(judged(json.loads(results.read_text(encoding="utf-8"))), JUDGED)
-        self.assertRegex(done.stdout, "^adt7420@4a, p3t1755@48, p3t1755@49 on native_sim/native/64, Zephyr 4.5.1\n")
+        self.assertRegex(
+            done.stdout, "^adt7420@4a, p3t1755@48, p3t1755@49, sb-tsi@4c on native_sim/native/64, Zephyr 4.5.1\n"
+        )
 
     # Covers: F06-2
     def test_the_ci_uses_the_same_command(self) -> None:
