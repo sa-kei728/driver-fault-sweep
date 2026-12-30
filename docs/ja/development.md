@@ -56,6 +56,8 @@ python3 scripts/zephyr.py tool-tests
 
 `app/` のプログラムを、Zephyrの無改造のドライバと、`tests/native_sim/broken_drivers/` の壊したドライバ、`tests/native_sim/corrected_drivers/` の修正したドライバのそれぞれと一緒にビルドして動かし、受け入れ条件を確かめます。テストは `tests/native_sim/` にあります。`--workspace` と `--output` は、上と同じように使えます。
 
+P3T1755には、ビルドのときに[部品定義](interfaces/part-definition.md)から作るエミュレータを使います。テストでは、このエミュレータでZephyrの手書きのテスト11件も動かし、手書きのエミュレータと判定を比較します。手書きのエミュレータを使うのは、この比較だけです。
+
 GitHub Actionsも、用意、同じコマンドでのドライバの試験、両方のテストを動かします(`.github/workflows/zephyr.yml`)。
 
 ## Pythonのコードを検査する

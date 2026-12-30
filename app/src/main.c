@@ -135,7 +135,7 @@ static void go_on(const struct scenario *scenario, int operated)
 static void run_scenario(const struct scenario *scenario)
 {
 	int64_t started;
-	int64_t duration;
+	int64_t ticks;
 	int result;
 
 	if (value_number != NOT_GIVEN) {
@@ -159,11 +159,12 @@ static void run_scenario(const struct scenario *scenario)
 		i2c_fault_attach(scenario->emul, fail_number == NOT_GIVEN ? I2C_FAULT_NONE : fail_number,
 				 report_transfer);
 	}
-	started = k_uptime_get();
+	started = k_uptime_ticks();
 	result = scenario->operate(scenario->emul);
-	duration = k_uptime_get() - started;
+	ticks = k_uptime_ticks() - started;
 	i2c_fault_detach(scenario->emul);
-	printk("@ {\"event\":\"operated\",\"result\":%d,\"duration_ms\":%lld,", result, duration);
+	printk("@ {\"event\":\"operated\",\"result\":%d,\"duration_ms\":%llu,", result,
+	       k_ticks_to_ms_floor64(ticks));
 	report_effect(scenario);
 	go_on(scenario, result);
 }

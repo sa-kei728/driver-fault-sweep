@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
-from driver_fault_sweep.program import FILLS, Operated, Run, build
+from driver_fault_sweep.program import FILLS, Operated, Run, build, cmake
 
 PATCHES = Path(__file__).resolve().parent / "broken_drivers"
 ZERO, PATTERN = FILLS
@@ -22,6 +22,10 @@ UNMODIFIED_PATTERN = "unmodified_pattern"
 # The drivers as they are, next to a device that has no scenario.
 MORE_DEVICES = "more_devices"
 OVERLAY = Path(__file__).resolve().parent / f"{MORE_DEVICES}.overlay"
+# The drivers as they are, with the handwritten emulator of Zephyr for the P3T1755.
+HANDWRITTEN = "handwritten"
+# Not a program of the tool, but tests in C of the emulator from the definition of the P3T1755.
+PART_EMULATOR = "part_emulator"
 # Most of a build is the configuration, which uses one core.
 BUILDS_AT_ONCE = 4
 
@@ -47,6 +51,10 @@ def builds() -> dict[str, Future[Path]]:
             UNMODIFIED: start(UNMODIFIED),
             UNMODIFIED_PATTERN: start(UNMODIFIED_PATTERN, fill=PATTERN),
             MORE_DEVICES: start(MORE_DEVICES, more_devices),
+            HANDWRITTEN: pool.submit(build, folder / HANDWRITTEN, os.environ, ZERO, handwritten=True),
+            PART_EMULATOR: pool.submit(
+                cmake, Path(__file__).resolve().parent / PART_EMULATOR, folder / PART_EMULATOR, os.environ, []
+            ),
             **{patch.stem: start(patch.stem, patch=patch) for patch in PATCHES.glob("*.patch")},
             **{
                 corrected(patch, fill): start(corrected(patch, fill), fill=fill, patch=patch)

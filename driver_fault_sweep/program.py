@@ -225,17 +225,34 @@ def checked(command: list[str], environment: Mapping[str, str] | None = None) ->
     return done.stdout
 
 
-def build(folder: Path, environment: Mapping[str, str], uninitialized: str, driver_patch: Path | None = None) -> Path:
+def cmake(source: Path, folder: Path, environment: Mapping[str, str], options: list[str]) -> Path:
+    """Builds an application of Zephyr in the folder, and returns its program."""
+    checked(["cmake", "-GNinja", "-S", str(source), "-B", str(folder), f"-DBOARD={BOARD}", *options], environment)
+    checked(["cmake", "--build", str(folder)], environment)
+    return folder / "zephyr" / "zephyr.exe"
+
+
+def build(
+    folder: Path,
+    environment: Mapping[str, str],
+    uninitialized: str,
+    driver_patch: Path | None = None,
+    *,
+    handwritten: bool = False,
+) -> Path:
     """Builds in the folder, and returns the program. The environment has to name Zephyr as ZEPHYR_BASE.
 
     The compiler fills uninitialized local variables with one of FILLS.
     With a patch, the program gets a changed copy of the driver. The source of Zephyr stays as it is.
+    The handwritten emulator of the P3T1755 is only there to compare the results with it.
     """
-    # Always given, because CMake would remember the patch of an earlier build in the folder.
-    options = [f"-DBOARD={BOARD}", f"-DUNINITIALIZED={uninitialized}", f"-DDRIVER_PATCH={driver_patch or ''}"]
-    checked(["cmake", "-GNinja", "-S", str(SOURCE), "-B", str(folder), *options], environment)
-    checked(["cmake", "--build", str(folder)], environment)
-    return folder / "zephyr" / "zephyr.exe"
+    # Always given, because CMake would remember those of an earlier build in the folder.
+    options = [
+        f"-DUNINITIALIZED={uninitialized}",
+        f"-DDRIVER_PATCH={driver_patch or ''}",
+        f"-DHANDWRITTEN_P3T1755={'ON' if handwritten else 'OFF'}",
+    ]
+    return cmake(SOURCE, folder, environment, options)
 
 
 def areas(listed: list[dict[str, Any]]) -> State:

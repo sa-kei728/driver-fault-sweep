@@ -56,6 +56,8 @@ python3 scripts/zephyr.py tool-tests
 
 This builds the program in `app/` with the unmodified drivers of Zephyr, with the broken ones from `tests/native_sim/broken_drivers/`, and with the corrected ones from `tests/native_sim/corrected_drivers/`, runs it, and checks the acceptance criteria. The tests are in `tests/native_sim/`. `--workspace` and `--output` work as above.
 
+For the P3T1755, the program uses the emulator that the build makes from [its definition](interfaces/part-definition.md). The tests also run the 11 handwritten tests of Zephyr with this emulator, and compare its judgements with those of the handwritten one. That is the only use of the handwritten one here.
+
 GitHub Actions runs the setup, tries the driver with the same command, and runs both kinds of tests (`.github/workflows/zephyr.yml`).
 
 ## Check the Python code
