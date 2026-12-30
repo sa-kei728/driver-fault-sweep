@@ -1,4 +1,4 @@
-/* What a device has to provide, so that its driver can be tried. */
+/* What a part has to provide, so that its driver can be tried. */
 
 #ifndef SCENARIO_H_
 #define SCENARIO_H_
@@ -34,7 +34,28 @@ struct scenario {
 	int64_t checked_micro;
 };
 
-extern const struct scenario scenarios[];
-extern const size_t scenario_count;
+/* Reads values that differ in sign, size, and fraction, without a failed transfer. */
+struct normal_check {
+	const char *name;
+	const struct emul *emul;
+	/* The smallest step of the device. A value that the driver reads may differ by this much. */
+	int64_t step_micro;
+	const int64_t *values_micro;
+	size_t value_count;
+	/* Gives the device a value, through the emulator and not through the bus. */
+	int (*set)(const struct emul *emul, int64_t micro);
+	/* Reads that value with the driver, as an application does. */
+	int (*read)(const struct emul *emul, int64_t *micro);
+};
+
+struct part {
+	const struct scenario *scenarios;
+	size_t scenario_count;
+	const struct normal_check *checks;
+	size_t check_count;
+};
+
+extern const struct part p3t1755_part;
+extern const struct part adt7420_part;
 
 #endif /* SCENARIO_H_ */

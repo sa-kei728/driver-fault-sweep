@@ -77,9 +77,9 @@ def devices(program: Path) -> tuple[Device, ...]:
 def check(found: Iterable[Device], listed: Listing) -> None:
     """Stops when the program and the devicetree do not belong together, or when there is nothing to try."""
     names = {device.name for device in found}
-    missing = sorted({scenario.device for scenario in listed.scenarios} - names)
+    missing = sorted({tried.device for tried in listed.everything()} - names)
     if missing:
         raise DeviceError(f"The program uses {', '.join(missing)}, which the devicetree does not have")
-    if not listed.scenarios:
+    if not listed.everything():
         there = f"none of the devices has a scenario: {', '.join(sorted(names))}" if names else "there is no I2C device"
         raise DeviceError(f"There is nothing to try, because {there}")

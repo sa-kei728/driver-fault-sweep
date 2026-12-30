@@ -29,6 +29,7 @@ class Sweep(unittest.TestCase):
     def test_each_transfer_of_each_scenario_fails_once(self) -> None:
         tried = [(pair.scenario, pair.number, pair.outcome) for pair in pairs(self.results)]
         expected = [("SC-1", 1), ("SC-2", 1), ("SC-2", 2), ("SC-4", 1), ("SC-4", 2)]
+        expected += [("SC-5", 1), ("SC-6", 1), ("SC-6", 2), ("SC-7", 1), ("SC-7", 2)]
         self.assertEqual(tried, [(*pair, Outcome.FINISHED) for pair in expected])
         for pair in pairs(self.results):
             failed = [transfer.number for transfer in pair.run.transfers if transfer.result == -errno.EIO]
@@ -37,9 +38,9 @@ class Sweep(unittest.TestCase):
     # Covers: F02-2
     def test_a_scenario_without_transfers_counts_no_pair(self) -> None:
         statuses = {result.scenario: result.status for result in self.results}
-        swept = dict.fromkeys(("SC-1", "SC-2", "SC-4"), Status.SWEPT)
+        swept = dict.fromkeys(("SC-1", "SC-2", "SC-4", "SC-5", "SC-6", "SC-7"), Status.SWEPT)
         self.assertEqual(statuses, {**swept, "SC-3": Status.NOTHING_TO_FAIL})
-        self.assertEqual(len(pairs(self.results)), 5)
+        self.assertEqual(len(pairs(self.results)), 10)
 
     # Covers: F02-3
     def test_the_order_of_the_pairs_changes_nothing(self) -> None:

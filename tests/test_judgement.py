@@ -1,10 +1,23 @@
 """Tests the judgement with records made by hand, without a bus, a device, or Zephyr."""
 
+from __future__ import annotations
+
 import dataclasses
 import unittest
 
-from driver_fault_sweep.judgement import LONGER_MS, Item, Verdict, judge_pair
-from driver_fault_sweep.program import Checked, Operated, Retried, Run, Scenario, Snapshot
+from driver_fault_sweep.judgement import LONGER_MS, Item, Verdict, judge_pair, judge_value
+from driver_fault_sweep.normal import ValuePair
+from driver_fault_sweep.program import (
+    Checked,
+    NormalCheck,
+    Operated,
+    Reading,
+    Retried,
+    Run,
+    Scenario,
+    Snapshot,
+    ValueRun,
+)
 from driver_fault_sweep.sweep import Outcome, Pair
 
 SCENARIO = Scenario("made up", "no device", expected_micro=2, restores_state=True, checked_micro=3)
@@ -56,6 +69,35 @@ class Judge(unittest.TestCase):
 
     def test_a_transfer_that_never_came_is_not_judged(self) -> None:
         self.assertEqual(verdicts(GOOD, Outcome.NOT_FAILED), [])
+
+
+class JudgeValue(unittest.TestCase):
+    STEP, VALUE = 62_500, -10_500_000
+
+    def verdict(self, read: Reading | None, outcome: Outcome = Outcome.FINISHED) -> Verdict | None:
+        check = NormalCheck("made up", "no device", self.STEP, (self.VALUE,))
+        pair = ValuePair(check.name, 1, self.VALUE, outcome, ValueRun(self.VALUE, read), "how it ended")
+        judgement = judge_value(check, pair).judgement
+        return judgement.verdict if judgement else None
+
+    # Covers: F03-23
+    def test_one_step_is_no_difference(self) -> None:
+        for steps, expected in ((0, PASSED), (1, PASSED), (-1, PASSED), (2, FAILED), (-2, FAILED)):
+            with self.subTest(steps=steps):
+                self.assertIs(self.verdict(Reading(0, self.VALUE + steps * self.STEP)), expected)
+
+    def test_a_result_that_is_not_0_fails_also_with_the_right_value(self) -> None:
+        for result in (-5, 1):
+            with self.subTest(result=result):
+                self.assertIs(self.verdict(Reading(result, self.VALUE)), FAILED)
+
+    def test_a_reading_that_never_returned_fails(self) -> None:
+        for outcome in (Outcome.KILLED, Outcome.CRASHED):
+            with self.subTest(outcome=outcome):
+                self.assertIs(self.verdict(None, outcome), FAILED)
+
+    def test_a_value_that_the_emulator_did_not_take_is_not_judged(self) -> None:
+        self.assertIsNone(self.verdict(None, Outcome.NOT_SET))
 
 
 if __name__ == "__main__":

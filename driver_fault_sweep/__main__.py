@@ -13,8 +13,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from driver_fault_sweep import devices, exemptions
-from driver_fault_sweep.judgement import judge
-from driver_fault_sweep.program import Listing, ProgramError, Scenario, listing
+from driver_fault_sweep.judgement import judge, judge_values
+from driver_fault_sweep.normal import try_values
+from driver_fault_sweep.program import Listing, NormalCheck, ProgramError, Scenario, listing
 from driver_fault_sweep.report import EXIT_NOT_TESTED, Report, as_json, exit_code, table
 from driver_fault_sweep.sweep import sweep
 
@@ -22,7 +23,7 @@ from driver_fault_sweep.sweep import sweep
 def arguments(given: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="driver_fault_sweep", description="Fails each transfer of a driver in turn.")
     parser.add_argument("program", type=Path, help="the program that runs the driver on native_sim")
-    parser.add_argument("--scenario", metavar="NAME", help="try only this scenario")
+    parser.add_argument("--scenario", metavar="NAME", help="try only this scenario or normal check")
     parser.add_argument("--fail", metavar="K", type=int, help="fail only this transfer of the scenario, counted from 1")
     parser.add_argument("--json", metavar="FILE", type=Path, help="write the results and all transfers to this file")
     parser.add_argument(
@@ -34,11 +35,15 @@ def arguments(given: Sequence[str] | None) -> argparse.Namespace:
     return options
 
 
-def chosen(listed: Listing, name: str | None) -> tuple[Scenario, ...]:
-    names = [scenario.name for scenario in listed.scenarios]
+def chosen(listed: Listing, name: str | None, fail: int | None) -> tuple[tuple[Scenario, ...], tuple[NormalCheck, ...]]:
+    names = [one.name for one in listed.everything()]
     if name is not None and name not in names:
         raise ProgramError(f"There is no scenario {name}, only {', '.join(names)}")
-    return tuple(scenario for scenario in listed.scenarios if name in (None, scenario.name))
+    scenarios = tuple(scenario for scenario in listed.scenarios if name in (None, scenario.name))
+    checks = tuple(check for check in listed.normal_checks if name in (None, check.name))
+    if fail is not None and checks:
+        raise ProgramError(f"{name} is a normal check, so --fail has no transfer to fail")
+    return scenarios, checks
 
 
 def try_driver(options: argparse.Namespace) -> int:
@@ -48,11 +53,12 @@ def try_driver(options: argparse.Namespace) -> int:
     listed = listing(program)
     found = devices.devices(program)
     devices.check(found, listed)
-    scenarios = chosen(listed, options.scenario)
+    scenarios, checks = chosen(listed, options.scenario, options.fail)
     results = sweep(program, scenarios, options.fail)
     exemptions.check(options.exemptions, on_purpose, listed, results)
     judged = exemptions.exempt(on_purpose, judge(scenarios, results))
-    report = Report(listed, found, results, judged, on_purpose)
+    values = judge_values(checks, try_values(program, checks))
+    report = Report(listed, found, results, judged, on_purpose, values)
     print(table(report))
     if options.json:
         options.json.write_text(json.dumps(as_json(report), indent=2) + "\n", encoding="utf-8")

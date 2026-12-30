@@ -1,5 +1,7 @@
 """Judges how the driver reported a failed transfer, whether it works again, and how long it took.
 
+It also judges what the driver read when nothing failed.
+
 docs/specs/F03-judgement.md describes the rules. Nothing here knows the bus or the device.
 """
 
@@ -9,11 +11,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 
-from driver_fault_sweep.program import Run, Scenario
+from driver_fault_sweep.normal import ValuePair
+from driver_fault_sweep.program import NormalCheck, Run, Scenario, in_units
 from driver_fault_sweep.sweep import Outcome, Pair, Result
 
-# How much longer than without a fault the operation may take, in milliseconds of the simulation. The limit is
-# provisional. Trying more devices will show whether it fits. Real time has its own limit, program.TIME_LIMIT.
+# How much longer than without a fault the operation may take, in milliseconds of the simulation. Real time has its own
+# limit, program.TIME_LIMIT.
 LONGER_MS = 100
 
 
@@ -53,6 +56,14 @@ class Judged:
     value_is_right: bool | None = None
 
 
+@dataclass(frozen=True)
+class JudgedValue:
+    """A value of a normal check with its judgement. There is none if the emulator did not take the value."""
+
+    pair: ValuePair
+    judgement: Judgement | None
+
+
 def passed(reason: str) -> Judgement:
     return Judgement(Verdict.PASSED, reason)
 
@@ -61,7 +72,7 @@ def failed(reason: str) -> Judgement:
     return Judgement(Verdict.FAILED, reason)
 
 
-def ending(pair: Pair) -> str:
+def ending(pair: Pair | ValuePair) -> str:
     """How the program ended, without its output."""
     return pair.reason.partition("\n")[0]
 
@@ -135,3 +146,24 @@ def judge(scenarios: Iterable[Scenario], results: Iterable[Result]) -> tuple[Jud
         if result.baseline
         for pair in result.pairs
     )
+
+
+def judge_value(check: NormalCheck, pair: ValuePair) -> JudgedValue:
+    """The driver has to return 0 and give the value. The emulator may round it, so one step is no difference."""
+    if pair.outcome is Outcome.NOT_SET:
+        return JudgedValue(pair, None)
+    read, expected = pair.run.read, in_units(pair.value_micro)
+    if read is None:
+        judgement = failed(f"The reading never returned. {ending(pair)}")
+    elif read.result:
+        judgement = failed(f"Without a fault, the reading returned {read.result}")
+    elif abs(read.value_micro - pair.value_micro) > check.step_micro:
+        judgement = failed(f"Without a fault, the driver gave {in_units(read.value_micro)}, not {expected}")
+    else:
+        judgement = passed(f"The driver gave {in_units(read.value_micro)} for {expected}")
+    return JudgedValue(pair, judgement)
+
+
+def judge_values(checks: Iterable[NormalCheck], pairs: Iterable[ValuePair]) -> tuple[JudgedValue, ...]:
+    named = {check.name: check for check in checks}
+    return tuple(judge_value(named[pair.check], pair) for pair in pairs)
