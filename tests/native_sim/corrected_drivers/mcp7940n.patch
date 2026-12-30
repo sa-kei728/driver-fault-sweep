@@ -1,0 +1,25 @@
+The driver returns the error when it cannot read the register of the weekday, and writes nothing.
+--- a/drivers/bbram/bbram_microchip_mcp7940n.c
++++ b/drivers/bbram/bbram_microchip_mcp7940n.c
+@@ -76,7 +76,9 @@
+ 	rc = i2c_reg_read_byte_dt(&config->i2c,
+ 				  MICROCHIP_MCP7940N_RTCWKDAY_REGISTER_ADDRESS,
+ 				  &buffer);
+-
++	if (rc != 0) {
++		goto finish;
++	}
+ 
+ 	if ((buffer & MICROCHIP_MCP7940N_RTCWKDAY_PWRFAIL_BIT)) {
+ 		data_valid = false;
+@@ -117,7 +119,9 @@
+ 	rc = i2c_reg_read_byte_dt(&config->i2c,
+ 				  MICROCHIP_MCP7940N_RTCWKDAY_REGISTER_ADDRESS,
+ 				  &buffer);
+-
++	if (rc != 0) {
++		goto finish;
++	}
+ 
+ 	if (!(buffer & MICROCHIP_MCP7940N_RTCWKDAY_VBATEN_BIT)) {
+ 		power_enabled = false;

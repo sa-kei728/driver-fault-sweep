@@ -54,7 +54,7 @@ python3 scripts/zephyr.py handwritten-tests
 python3 scripts/zephyr.py tool-tests
 ```
 
-`app/` のプログラムを、Zephyrの無改造のドライバと、`tests/native_sim/broken_drivers/` の壊したドライバのそれぞれと一緒にビルドして動かし、受け入れ条件を確かめます。テストは `tests/native_sim/` にあります。`--workspace` と `--output` は、上と同じように使えます。
+`app/` のプログラムを、Zephyrの無改造のドライバと、`tests/native_sim/broken_drivers/` の壊したドライバ、`tests/native_sim/corrected_drivers/` の修正したドライバのそれぞれと一緒にビルドして動かし、受け入れ条件を確かめます。テストは `tests/native_sim/` にあります。`--workspace` と `--output` は、上と同じように使えます。
 
 GitHub Actionsも、用意、同じコマンドでのドライバの試験、両方のテストを動かします(`.github/workflows/zephyr.yml`)。
 

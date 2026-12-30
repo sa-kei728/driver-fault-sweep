@@ -54,7 +54,7 @@ The builds go to `build/`. For another place, add `--output <folder>`. The comma
 python3 scripts/zephyr.py tool-tests
 ```
 
-This builds the program in `app/` with the unmodified driver of Zephyr, and with the broken ones from `tests/native_sim/broken_drivers/`, runs it, and checks the acceptance criteria. The tests are in `tests/native_sim/`. `--workspace` and `--output` work as above.
+This builds the program in `app/` with the unmodified drivers of Zephyr, with the broken ones from `tests/native_sim/broken_drivers/`, and with the corrected ones from `tests/native_sim/corrected_drivers/`, runs it, and checks the acceptance criteria. The tests are in `tests/native_sim/`. `--workspace` and `--output` work as above.
 
 GitHub Actions runs the setup, tries the driver with the same command, and runs both kinds of tests (`.github/workflows/zephyr.yml`).
 

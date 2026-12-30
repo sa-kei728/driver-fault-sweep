@@ -44,7 +44,7 @@
 | `app/src/memory.c`: メモリを埋め、範囲に書き、読み直す | メモリであることだけ |
 | `app/src/p3t1755.c`、`app/src/adt7420.c`、`app/src/sb_tsi.c`、`app/src/mcp7940n.c`、`app/src/at24.c`: 部品ごとのシナリオ | 知っている |
 
-欠陥のあるドライバでツールの反応を見るために、`app/CMakeLists.txt` は `DRIVER_PATCH` で差分を受け取ります。差分で変えるのは、ドライバのファイル1つです。ビルドのフォルダに作ったコピーに差分を当て、元のファイルの代わりにビルドします。Zephyrのソースは変わりません。差分は `tests/native_sim/broken_drivers/` にあります。
+欠陥のあるドライバでツールの反応を見るために、`app/CMakeLists.txt` は `DRIVER_PATCH` で差分を受け取ります。差分で変えるのは、ドライバのファイル1つです。ビルドのフォルダに作ったコピーに差分を当て、元のファイルの代わりにビルドします。Zephyrのソースは変わりません。差分は `tests/native_sim/broken_drivers/`、ドライバを修正する差分は `tests/native_sim/corrected_drivers/` にあります。
 
 ## 受け入れ
 
