@@ -73,12 +73,28 @@ def by_address(state: State) -> dict[int, int]:
 
 
 @dataclass(frozen=True)
+class Conversion:
+    """How far the device was with its conversion when the driver last read the value, in microseconds.
+
+    The state is none, running, stopped, or finished. Without a conversion there is no time after its start.
+    """
+
+    state: str
+    after_us: int | None
+    needs_us: int
+
+
+@dataclass(frozen=True)
 class Snapshot:
-    """The value that the driver gives, in millionths, or none, the bytes that it has read, and what is in the device."""
+    """The value that the driver gives, in millionths, or none, the bytes that it has read, and what is in the device.
+
+    Without a conversion, the device has none that a driver has to wait for, or the emulator does not know.
+    """
 
     value_micro: int | None
     state: State = ()
     data: str = ""
+    conversion: Conversion | None = None
 
 
 @dataclass(frozen=True)
@@ -125,6 +141,11 @@ class NormalCheck:
 def in_units(micro: int) -> str:
     """A value for people, such as -10.5."""
     return str(Decimal(micro) / 1_000_000)
+
+
+def in_ms(us: int) -> str:
+    """A time for people, such as 5.1."""
+    return str(Decimal(us) / 1_000)
 
 
 @dataclass(frozen=True)
@@ -179,19 +200,21 @@ class Run:
 
 @dataclass(frozen=True)
 class Content:
-    """The value that the device has got, in millionths, or the bytes that the driver has to write."""
+    """The value that the device has got, in millionths, and the one before, or the bytes that the driver has to write."""
 
     value_micro: int | None
     data: str = ""
+    before_micro: int | None = None
 
 
 @dataclass(frozen=True)
 class Reading:
-    """What the driver returned and gave in one pair of a normal check."""
+    """What the driver returned and gave in one pair of a normal check. The conversion is as in a snapshot."""
 
     result: int
     value_micro: int | None
     data: str = ""
+    conversion: Conversion | None = None
 
 
 @dataclass(frozen=True)
@@ -259,8 +282,12 @@ def areas(listed: list[dict[str, Any]]) -> State:
     return tuple(Area(**area) for area in listed)
 
 
+def conversion(event: dict[str, Any]) -> Conversion | None:
+    return Conversion(**event["conversion"]) if event["conversion"] else None
+
+
 def snapshot(event: dict[str, Any]) -> Snapshot:
-    return Snapshot(event["value_micro"], areas(event["state"]), event["data"])
+    return Snapshot(event["value_micro"], areas(event["state"]), event["data"], conversion(event))
 
 
 def without_name(event: dict[str, Any]) -> dict[str, Any]:
@@ -292,7 +319,10 @@ def parse_value(output: str) -> ValueRun:
     """Reads a run of one value that may have ended early."""
     steps = {event["event"]: without_name(event) for event in ordered(output, VALUE_ORDER)}
     was_set, read = steps.get("value_set"), steps.get("value_read")
-    return ValueRun(Content(**was_set) if was_set else None, Reading(**read) if read else None)
+    return ValueRun(
+        Content(**was_set) if was_set else None,
+        Reading(**{**read, "conversion": conversion(read)}) if read else None,
+    )
 
 
 def parse(output: str) -> Run:

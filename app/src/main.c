@@ -15,6 +15,7 @@
 #include "output.h"
 #include "posix_native_task.h"
 #include "scenario.h"
+#include "temperature.h"
 
 #define EXIT_USAGE 2
 /* What native_sim stores for a number that was not given. */
@@ -113,6 +114,8 @@ static void report_effect(const struct scenario *scenario)
 	output_data(scenario);
 	printk(",\"state\":");
 	output_state(scenario);
+	printk(",\"conversion\":");
+	output_conversion(scenario->emul, scenario->conversion);
 	printk("}\n");
 }
 
@@ -169,18 +172,30 @@ static void run_scenario(const struct scenario *scenario)
 	go_on(scenario, result);
 }
 
+/* Another value is there before, because a driver that only reads what is left in the device would pass otherwise. */
+static int give_value(const struct normal_check *check, int64_t before, int64_t micro)
+{
+	int result = check->leave == NULL ? check->set(check->emul, before) : check->leave(check->emul, before);
+
+	return result == 0 ? check->set(check->emul, micro) : result;
+}
+
 static void check_value(const struct normal_check *check, size_t index)
 {
 	int64_t micro = check->values_micro[index];
-	int result = check->set(check->emul, micro);
+	int64_t before = micro == THIRD_TEMPERATURE ? FIRST_TEMPERATURE : THIRD_TEMPERATURE;
+	int result = give_value(check, before, micro);
 
 	if (result != 0) {
 		posix_print_error_and_exit("The emulator does not take the value: %d\n", result);
 	}
 	/* Before the driver runs, so that a driver that hangs or crashes differs from an emulator that refuses. */
-	printk("@ {\"event\":\"value_set\",\"value_micro\":%lld,\"data\":\"\"}\n", micro);
+	printk("@ {\"event\":\"value_set\",\"value_micro\":%lld,\"before_micro\":%lld,\"data\":\"\"}\n", micro, before);
 	result = check->read(check->emul, &micro);
-	printk("@ {\"event\":\"value_read\",\"result\":%d,\"value_micro\":%lld,\"data\":\"\"}\n", result, micro);
+	printk("@ {\"event\":\"value_read\",\"result\":%d,\"value_micro\":%lld,\"data\":\"\"", result, micro);
+	printk(",\"conversion\":");
+	output_conversion(check->emul, check->conversion);
+	printk("}\n");
 }
 
 static void check_range(const struct normal_check *check, const struct area *range)
@@ -191,13 +206,13 @@ static void check_range(const struct normal_check *check, const struct area *ran
 	if (result != 0) {
 		posix_print_error_and_exit("The emulator does not take the bytes: %d\n", result);
 	}
-	printk("@ {\"event\":\"value_set\",\"value_micro\":null,\"data\":");
+	printk("@ {\"event\":\"value_set\",\"value_micro\":null,\"before_micro\":null,\"data\":");
 	output_bytes(bytes, range->length);
 	printk("}\n");
 	result = memory_write_and_read(check->emul, check->memory, range, bytes);
 	printk("@ {\"event\":\"value_read\",\"result\":%d,\"value_micro\":null,\"data\":", result);
 	output_bytes(bytes, range->length);
-	printk("}\n");
+	printk(",\"conversion\":null}\n");
 }
 
 static void run_check(const struct normal_check *check)

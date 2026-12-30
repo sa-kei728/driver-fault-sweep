@@ -15,12 +15,12 @@ from pathlib import Path
 
 from driver_fault_sweep import devices
 from driver_fault_sweep.failure_lists import Kind, ListError, check, exempt, load
-from driver_fault_sweep.judgement import judge, judge_values
+from driver_fault_sweep.judgement import judge, judge_values, not_tried
 from driver_fault_sweep.normal import try_values
 from driver_fault_sweep.program import Listing, NormalCheck, ProgramError, Scenario, listing
 from driver_fault_sweep.record import as_json
 from driver_fault_sweep.report import EXIT_NOT_TESTED, Report, exit_code, table
-from driver_fault_sweep.sweep import sweep
+from driver_fault_sweep.sweep import Result, Status, sweep
 from driver_fault_sweep.trials import Trial
 
 
@@ -73,6 +73,15 @@ def same_driver(programs: Sequence[Path]) -> tuple[tuple[Listing, ...], tuple[de
     return listings, found[0]
 
 
+def with_checks_of_not_ready(
+    listed: Listing, checks: tuple[NormalCheck, ...], swept: Sequence[tuple[Result, ...]]
+) -> tuple[NormalCheck, ...]:
+    """Adds the normal checks of each device with a scenario that did not get ready. They show whether the driver is why."""
+    not_ready = {result.scenario for results in swept for result in results if result.status is Status.NOT_READY}
+    there = {scenario.device for scenario in listed.scenarios if scenario.name in not_ready}
+    return tuple(check for check in listed.normal_checks if check in checks or check.device in there)
+
+
 def try_driver(options: argparse.Namespace) -> int:
     # Without a folder in its name, the system would look for the program elsewhere.
     programs = [program.resolve() for program in options.programs]
@@ -80,14 +89,15 @@ def try_driver(options: argparse.Namespace) -> int:
     known = load(options.known_problems, Kind.KNOWN_PROBLEMS) if options.known_problems else None
     listings, found = same_driver(programs)
     scenarios, checks = chosen(listings[0], options.scenario, options.fail)
+    swept = [sweep(program, scenarios, options.fail) for program in programs]
+    checks = with_checks_of_not_ready(listings[0], checks, swept)
     trials = []
-    for program, listed in zip(programs, listings):
-        results = sweep(program, scenarios, options.fail)
+    for program, listed, results in zip(programs, listings, swept):
         check(options.exemptions, on_purpose, listed, results)
         check(options.known_problems, known or (), listed, results)
         judged = exempt(on_purpose, judge(scenarios, results))
         values = judge_values(checks, try_values(program, checks))
-        trials.append(Trial(listed.uninitialized, results, judged, values))
+        trials.append(Trial(listed.uninitialized, not_tried(results, listed, values), judged, values))
     report = Report(listings[0], found, tuple(trials), on_purpose, known)
     print(table(report))
     if options.json:

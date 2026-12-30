@@ -66,6 +66,32 @@ void output_data(const struct scenario *scenario)
 	output_bytes(scenario->data, scenario->data_length);
 }
 
+void output_conversion(const struct emul *emul, get_conversion_t get_conversion)
+{
+	static const char *const names[] = {
+		[CONVERSION_NONE] = "none",
+		[CONVERSION_RUNNING] = "running",
+		[CONVERSION_STOPPED] = "stopped",
+		[CONVERSION_FINISHED] = "finished",
+	};
+	struct conversion conversion = {.state = CONVERSION_UNKNOWN};
+
+	if (get_conversion != NULL) {
+		get_conversion(emul, &conversion);
+	}
+	if (conversion.state == CONVERSION_UNKNOWN) {
+		printk("null");
+		return;
+	}
+	printk("{\"state\":\"%s\",\"after_us\":", names[conversion.state]);
+	if (conversion.state == CONVERSION_NONE) {
+		printk("null");
+	} else {
+		printk("%lld", conversion.after_us);
+	}
+	printk(",\"needs_us\":%u}", conversion.needs_us);
+}
+
 static void output_expected(const struct scenario *scenario)
 {
 	printk("\"expected_micro\":");

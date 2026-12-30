@@ -49,6 +49,7 @@ def pair(result: int, outcome: Outcome = Outcome.FINISHED, number: int = 1) -> P
 PASSED, FAILED, TEST_ERROR = pair(-5), pair(0, number=2), pair(0, Outcome.NOT_FAILED, 3)
 KILLED = Pair("one", 1, Outcome.KILLED, Run(transfers=(FAILED_TRANSFER,)), "It was killed\nits output")
 NOT_READY = Result("two", Status.NOT_READY, None, reason="not right\nits output")
+NOT_TRIED = Result("two", Status.NOT_TRIED, None, reason="check failed\nnot right\nits output")
 NOTHING_TO_FAIL = Result("two", Status.NOTHING_TO_FAIL, BASELINE)
 
 
@@ -100,6 +101,16 @@ class ExitCode(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(exit_code(report(*results, values=values)), expected)
 
+    # Covers: F04-10
+    def test_a_scenario_that_was_not_tried_counts_as_the_check_that_failed(self) -> None:
+        third = dataclasses.replace(NOT_READY, scenario="one")
+        for name, results, expected in (
+            ("all tried that can be", [swept(PASSED), NOT_TRIED], EXIT_FAILED),
+            ("another one not ready", [third, NOT_TRIED], EXIT_NOT_TESTED),
+        ):
+            with self.subTest(name):
+                self.assertEqual(exit_code(report(*results, values=(value(-5),))), expected)
+
     # Covers: F02-9
     def test_the_worst_of_the_builds_counts(self) -> None:
         passed = trial(swept(PASSED), values=(value(0),))
@@ -126,7 +137,13 @@ class Table(unittest.TestCase):
         self.assertRegex(lines[9], r"^one +3 +TEST ERROR .* how it ended$")
         self.assertRegex(lines[10], r"^two +- +NOT READY .* not right$")
         summary = "Pairs with a failed transfer: 2, of which 1 passed, 0 failed, 1 test errors. Scenarios not ready: 1"
-        self.assertEqual(lines[-2], summary)
+        self.assertEqual(lines[-2], f"{summary}, not tried: 0")
+
+    # Covers: F02-11
+    def test_what_the_driver_kept_from_a_try_names_the_check_that_failed(self) -> None:
+        lines = table(report(swept(PASSED), NOT_TRIED, values=(value(-5),))).splitlines()
+        self.assertRegex(lines[9], r"^two +- +NOT TRIED .* zero +check failed$")
+        self.assertIn("Scenarios not ready: 0, not tried: 1", lines[-2])
 
     def test_the_values_of_a_normal_check(self) -> None:
         shown = table(report(values=(value(0), value(-5, number=2), value(0, Outcome.NOT_SET, 3))))

@@ -1,0 +1,12 @@
+Waits 5 ms for a one-shot conversion, which needs up to 12 ms.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -106,7 +106,7 @@
+ 			goto put_and_return;
+ 		}
+ 		/* Maximum one-shot conversion time per specification is 12ms */
+-		k_sleep(K_MSEC(12));
++		k_sleep(K_MSEC(5));
+ 	}
+ 
+ 	ret = config->ops.read(dev, P3T1755_TEMPERATURE_REG, raw_temp, 2);

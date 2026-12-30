@@ -130,21 +130,20 @@ class Report:
 def exit_code(report: Report) -> int:
     """What could not be tested counts more than what failed. Nothing to try at all is not a success either.
 
-    With a list of the known problems, a difference to it counts, and not a failure.
+    With a list of the known problems, a difference to it counts, and not a failure. A scenario that was not tried needs
+    nothing here, because the normal check that is the reason has failed.
     """
     found = {*map(in_all, report.pairs().values()), *map(in_all, report.values().values())}
-    if not_ready(report) or not found or found & {Overall.TEST_ERROR, Overall.NOT_READY}:
+    if scenarios_with(report, Status.NOT_READY) or not found or found & {Overall.TEST_ERROR, Overall.NOT_READY}:
         return EXIT_NOT_TESTED
     if known := report.known_problems():
         return EXIT_FAILED if known.not_found or known.new else EXIT_PASSED
     return EXIT_FAILED if Overall.FAILED in found else EXIT_PASSED
 
 
-def not_ready(report: Report) -> int:
-    """How many scenarios some build could not get ready."""
-    return sum(
-        any(result.status is Status.NOT_READY for result in builds.values()) for builds in report.results().values()
-    )
+def scenarios_with(report: Report, status: Status) -> int:
+    """How many scenarios have this status in some build."""
+    return sum(any(result.status is status for result in builds.values()) for builds in report.results().values())
 
 
 def first_line(text: str) -> str:
@@ -222,10 +221,10 @@ def value_row(builds: dict[str, JudgedValue]) -> tuple[str, ...]:
 
 def status_rows(scenario: str, builds: dict[str, Result]) -> Iterator[tuple[str, ...]]:
     """Why there are no pairs of a scenario, at least in some build."""
-    for status in (Status.NOT_READY, Status.NOTHING_TO_FAIL):
+    for status in (Status.NOT_READY, Status.NOT_TRIED, Status.NOTHING_TO_FAIL):
         reasons = {name: result.reason for name, result in builds.items() if result.status is status}
         if reasons:
-            failed = status is Status.NOT_READY
+            failed = status is not Status.NOTHING_TO_FAIL
             text = status.value.upper() if failed else status.value
             where = ", ".join(reasons) if failed else NOTHING
             yield (scenario, NOTHING, text, *[NOTHING] * (2 + len(Item)), where, merged_lines(reasons))
@@ -294,7 +293,9 @@ def summary(report: Report) -> tuple[str, str]:
     values = Counter(map(in_all, report.values().values()))
     swept = (
         f"Pairs with a failed transfer: {sum(pairs.values())}, of which {pairs[Overall.PASSED]} passed, "
-        f"{pairs[Overall.FAILED]} failed, {pairs[Overall.TEST_ERROR]} test errors. Scenarios not ready: {not_ready(report)}"
+        f"{pairs[Overall.FAILED]} failed, {pairs[Overall.TEST_ERROR]} test errors. "
+        f"Scenarios not ready: {scenarios_with(report, Status.NOT_READY)}, "
+        f"not tried: {scenarios_with(report, Status.NOT_TRIED)}"
     )
     checked = (
         f"Pairs of normal checks: {sum(values.values())}, of which {values[Overall.PASSED]} passed, "

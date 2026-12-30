@@ -9,6 +9,8 @@
 
 #include <zephyr/drivers/emul.h>
 
+#include "conversion.h"
+
 /* Bytes that follow each other in the registers or in the memory of a device. */
 struct area {
 	size_t address;
@@ -25,6 +27,9 @@ struct settings {
 	int (*read)(const struct emul *emul, const struct area *area, uint8_t *bytes);
 };
 
+/* How far a conversion was when the driver last read the value. */
+typedef void (*get_conversion_t)(const struct emul *emul, struct conversion *conversion);
+
 struct scenario {
 	const char *name;
 	/* The emulator of the device. It also names the device itself. */
@@ -35,6 +40,8 @@ struct scenario {
 	int (*operate)(const struct emul *emul);
 	/* The value that the driver gives to an application now, in millionths of its unit. NULL: it has none. */
 	int (*value)(const struct emul *emul, int64_t *micro);
+	/* NULL: the device or its emulator has no conversion that a driver has to wait for. */
+	get_conversion_t conversion;
 	const struct settings *state;
 	/* Where operate() and check() leave the bytes that they read. */
 	const uint8_t *data;
@@ -74,8 +81,12 @@ struct normal_check {
 	size_t value_count;
 	/* Gives the device a value, through the emulator and not through the bus. */
 	int (*set)(const struct emul *emul, int64_t micro);
+	/* Leaves a value from before in the register of the device. NULL: set() does so. */
+	int (*leave)(const struct emul *emul, int64_t micro);
 	/* Reads that value with the driver, as an application does. */
 	int (*read)(const struct emul *emul, int64_t *micro);
+	/* As for a scenario. */
+	get_conversion_t conversion;
 	const struct memory *memory;
 	const struct area *ranges;
 	size_t range_count;

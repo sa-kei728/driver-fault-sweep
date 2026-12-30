@@ -36,8 +36,8 @@ With `--scenario` and `--fail`, the run without a fault is still done first, bec
 | Code | Meaning |
 |---|---|
 | 0 | All pairs passed, apart from exempt failures. With `--known-problems`: exactly the problems of the list were found |
-| 1 | At least one pair failed without an exemption, and everything could be tested. With `--known-problems`: there was a new problem, or one of the list was not found |
-| 2 | Something could not be tested: a scenario was not ready, the device of a normal check did not take the value, a transfer never came, there was no pair at all, the options were wrong, two programs did not belong together, an exemption or a known problem was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
+| 1 | At least one pair failed without an exemption, and everything could be tested, except for scenarios that the driver itself kept from starting (`NOT TRIED`). With `--known-problems`: there was a new problem, or one of the list was not found |
+| 2 | Something could not be tested: a scenario was not ready although the normal checks of its device passed, the device of a normal check did not take the value, a transfer never came, there was no pair at all, the options were wrong, two programs did not belong together, an exemption or a known problem was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
 
 ## Table
 
@@ -51,6 +51,8 @@ The first line names the devices that were tried, the board, the version of Zeph
 - A normal check has `none` and its value under `Failed transfer`, such as `none, value -10.5`, or its range, such as `none, 1 byte at the offset 63`.
 - A scenario without transfers has one line with `nothing to fail`. It is no pair, and does not count as passed.
 - A scenario that is wrong without a fault has one line with `NOT READY`. So does a value of a normal check that the device did not take. A pair whose transfer never came has `TEST ERROR`. None of these says anything about the driver.
+- A scenario has one line with `NOT TRIED` when it is wrong without a fault, and the driver also fails a normal check of the same device. `Reason` names this check. Here the driver is why its transfers were not failed. The normal checks of such a device are always tried, also with a `--scenario` that leaves them out.
+- When a driver read the value of a measurement on request before its end, `Reason` has the time from the start of the conversion to the reading, and the time that the conversion needs. When no conversion had started, it says so.
 - The table of the parts has one line for each kind of part, also when it has several addresses. `4 of 5 passed` is 4 of the 5 pairs that were tried.
 - After the counts come the exemptions with their reasons, and how many there are. Those that were not needed, because nothing failed there, are apart. Exemptions of pairs that were not tried are left out.
 - With `--known-problems`, the known problems that were found come last, then those that were not found, and then the new ones. A part without an entry is left out.
@@ -138,8 +140,8 @@ Each build of a scenario:
 | Field | Type | Meaning |
 |---|---|---|
 | `uninitialized` | `zero` or `pattern` | The program |
-| `status` | `swept`, `nothing to fail`, or `not ready` | Whether its transfers were failed |
-| `reason` | text | Why it was not ready, with the output of the program. Empty otherwise |
+| `status` | `swept`, `nothing to fail`, `not ready`, or `not tried` | Whether its transfers were failed. `not tried` when the driver also failed a normal check of the same device |
+| `reason` | text | Why it was not ready, with the output of the program. For `not tried`, the first line names the normal checks that failed. Empty otherwise |
 | `baseline` | run or `null` | The run without a fault. `null` when it did not end |
 
 Each pair:
@@ -192,6 +194,6 @@ Each build of a pair of a normal check:
 | `judgement` | object or `null` | The `verdict` (`passed` or `failed`) and its `reason`. `null` when it is not ready |
 | `outcome` | `finished`, `killed`, `crashed`, or `not set` | How the run ended. `not set`: it ended before the device had the value |
 | `reason` | text | How the program ended, with its output. Empty when it finished |
-| `run` | object | `was_set` has the `value_micro` that the device was given, or the `data` that the driver was to write. `read` has the `result`, the `value_micro`, and the `data` of the driver. Each is `null` when the run did not come to it |
+| `run` | object | `was_set` has the `value_micro` that the device was given and the `before_micro` that it had before, or the `data` that the driver was to write. `read` has the `result`, the `value_micro`, and the `data` of the driver, and the `conversion`. Each is `null` when the run did not come to it |
 
-The run of a scenario has `before`, `transfers`, `operated`, `retried`, and `checked`. Their fields are those of [the program](program.md), with two differences: `operated.after` and `checked.after` hold the `value_micro`, the `state`, and the `data` after the operation, and a transfer without a `first_byte` has `null` there.
+The run of a scenario has `before`, `transfers`, `operated`, `retried`, and `checked`. Their fields are those of [the program](program.md), with two differences: `operated.after` and `checked.after` hold the `value_micro`, the `state`, the `data`, and the `conversion` after the operation, and a transfer without a `first_byte` has `null` there.

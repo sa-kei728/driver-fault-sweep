@@ -6,19 +6,20 @@
 
 A handwritten test misses the transfers that nobody thought of. This feature counts the transfers of each scenario and fails every one of them, one in each run. It says how each run went. Whether the driver did well is [the judgement](F03-judgement.md), which builds on this and is not part of it.
 
-It fulfils REQ-006 to REQ-013 and REQ-044 in `docs/requirements.md`.
+It fulfils REQ-006 to REQ-013, REQ-044, and REQ-066 in `docs/requirements.md`.
 
 ## Behavior
 
 - Each scenario runs once without a fault. The number of transfers in that run is N, and the sweep then fails transfer 1 to N. One scenario with one number is a pair.
 - Each run is a new process, so nothing of one pair is left for the next.
-- A scenario ends in one of three ways:
+- A scenario ends in one of four ways:
 
   | Status | When |
   |---|---|
   | `SWEPT` | Each of its transfers failed in one run |
   | `NOTHING_TO_FAIL` | It has no transfer. It counts no pair, so nobody takes it for a success |
   | `NOT_READY` | The run without a fault returned an error, gave another temperature, other bytes, or other settings than the expected ones, also in what follows the operation, or did not come to its end. The sweep leaves its pairs out, because a fault would show nothing, and goes on with the next scenario |
+  | `NOT_TRIED` | The same as `NOT_READY`, but the driver also failed a normal check of the same device in the same build. The driver is the reason then, and not the wiring or the test. The normal checks of the device are tried for this, also when nobody chose them |
 
 - A pair ends in one of four ways:
 
@@ -48,4 +49,4 @@ To see what the tool does with a driver that has a fault, `app/CMakeLists.txt` t
 
 ## Acceptance
 
-F02-1 to F02-10 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_sweep.py`, those of F02-9 and F02-10 in `tests/test_report.py` and `tests/native_sim/test_broken_drivers.py`, and [the development environment](../development.md) says how to run them.
+F02-1 to F02-11 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_sweep.py`, those of F02-9 and F02-10 in `tests/test_report.py` and `tests/native_sim/test_broken_drivers.py`, that of F02-11 in `tests/native_sim/test_command.py`, and [the development environment](../development.md) says how to run them.

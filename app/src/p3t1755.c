@@ -7,10 +7,11 @@
 #include "p3t1755.h"
 #include "p3t1755_emul.h"
 #include "p3t1755_part.h"
+#include "p3t1755_timing.h"
 #include "scenario.h"
 #include "temperature.h"
 
-static int set_temperature(const struct emul *emul, int64_t micro)
+static int to_steps(int64_t micro, int16_t *sample)
 {
 	int64_t steps = micro / P3T1755_AMBIENT_TEMP_STEP_MICRO;
 
@@ -19,8 +20,30 @@ static int set_temperature(const struct emul *emul, int64_t micro)
 	    !IN_RANGE(steps, P3T1755_AMBIENT_TEMP_MIN, P3T1755_AMBIENT_TEMP_MAX)) {
 		return -ERANGE;
 	}
-	p3t1755_emul_set_temperature(emul, (int16_t)steps);
+	*sample = (int16_t)steps;
 	return 0;
+}
+
+static int set_temperature(const struct emul *emul, int64_t micro)
+{
+	int16_t sample;
+	int result = to_steps(micro, &sample);
+
+	if (result == 0) {
+		p3t1755_emul_set_temperature(emul, sample);
+	}
+	return result;
+}
+
+static int leave_temperature(const struct emul *emul, int64_t micro)
+{
+	int16_t sample;
+	int result = to_steps(micro, &sample);
+
+	if (result == 0) {
+		p3t1755_leave_temperature(emul, sample);
+	}
+	return result;
 }
 
 static int read_configuration(const struct emul *emul, const struct area *area, uint8_t *bytes)
@@ -63,14 +86,16 @@ static int check(const struct emul *emul)
 #define READ(_name, _alias)                                                                                            \
 	{                                                                                                              \
 		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .prepare = prepare,                              \
-		.operate = temperature_fetch, .value = temperature_value, .state = &configuration,                     \
+		.operate = temperature_fetch, .value = temperature_value, .conversion = p3t1755_get_conversion,        \
+		.state = &configuration,                                                                               \
 		.expected_micro = SECOND_TEMPERATURE, .restores_state = false, .check = check,                         \
 		.checked_micro = THIRD_TEMPERATURE,                                                                    \
 	}
 #define RESUME(_name, _alias)                                                                                          \
 	{                                                                                                              \
 		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .prepare = prepare_resume,                       \
-		.operate = temperature_resume, .value = temperature_value, .state = &configuration,                    \
+		.operate = temperature_resume, .value = temperature_value, .conversion = p3t1755_get_conversion,       \
+		.state = &configuration,                                                                               \
 		.expected_micro = FIRST_TEMPERATURE, .restores_state = true, .check = check,                           \
 		.checked_micro = THIRD_TEMPERATURE,                                                                    \
 	}
@@ -85,16 +110,16 @@ static const struct scenario scenarios[] = {
 /* Both ends of the register, zero, and a fraction on each side of it. */
 static const int64_t values[] = {MICRO(-128), MICRO(-10.5), 0, MICRO(25.5), MICRO(127.9375)};
 
+#define CHECK(_name, _alias)                                                                                           \
+	{                                                                                                              \
+		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .step_micro = P3T1755_AMBIENT_TEMP_STEP_MICRO,   \
+		.values_micro = values, .value_count = ARRAY_SIZE(values), .set = set_temperature,                     \
+		.leave = leave_temperature, .read = temperature_read, .conversion = p3t1755_get_conversion,            \
+	}
+
 static const struct normal_check checks[] = {
-	{
-		.name = "NC-1",
-		.emul = EMUL_DT_GET(DT_ALIAS(p3t1755)),
-		.step_micro = P3T1755_AMBIENT_TEMP_STEP_MICRO,
-		.values_micro = values,
-		.value_count = ARRAY_SIZE(values),
-		.set = set_temperature,
-		.read = temperature_read,
-	},
+	CHECK("NC-1", p3t1755),
+	CHECK("NC-6", p3t1755_oneshot),
 };
 
 const struct part p3t1755_part = {

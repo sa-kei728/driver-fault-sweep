@@ -1,10 +1,11 @@
 /*
  * The functions of the handwritten emulator of Zephyr for the P3T1755, for the emulator from its definition. The
- * handwritten tests of Zephyr and p3t1755.c run with either of them.
+ * handwritten tests of Zephyr and p3t1755.c run with either of them. Those of p3t1755_timing.h are only for p3t1755.c.
  */
 
 #include "p3t1755.h"
 #include "p3t1755_emul.h"
+#include "p3t1755_timing.h"
 #include "part_emul.h"
 
 void p3t1755_emul_reset(const struct emul *target)
@@ -15,6 +16,16 @@ void p3t1755_emul_reset(const struct emul *target)
 void p3t1755_emul_set_temperature(const struct emul *target, int16_t sample)
 {
 	part_emul_set_outside(target, sample);
+}
+
+void p3t1755_leave_temperature(const struct emul *target, int16_t sample)
+{
+	part_emul_leave_value(target, sample);
+}
+
+void p3t1755_get_conversion(const struct emul *target, struct conversion *conversion)
+{
+	part_emul_get_conversion(target, conversion);
 }
 
 uint8_t p3t1755_emul_get_config(const struct emul *target)
