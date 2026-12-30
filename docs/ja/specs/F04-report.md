@@ -32,4 +32,4 @@
 
 ## 受け入れ
 
-`docs/requirements.md` のF04-1からF04-6、F04-8、F04-9です。テストは `tests/native_sim/test_command.py` と `tests/test_report.py` にあり、動かし方は[開発環境](../development.md)にあります。
+`docs/requirements.md` のF04-1からF04-9です。テストは `tests/native_sim/test_command.py` と `tests/test_report.py` にあり、動かし方は[開発環境](../development.md)にあります。

@@ -48,4 +48,4 @@ To see what the tool does with a driver that has a fault, `app/CMakeLists.txt` t
 
 ## Acceptance
 
-F02-1 to F02-7 and F02-9 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_sweep.py`, that of F02-9 in `tests/test_report.py` and `tests/native_sim/test_broken_drivers.py`, and [the development environment](../development.md) says how to run them.
+F02-1 to F02-10 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_sweep.py`, those of F02-9 and F02-10 in `tests/test_report.py` and `tests/native_sim/test_broken_drivers.py`, and [the development environment](../development.md) says how to run them.

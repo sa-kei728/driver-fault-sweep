@@ -82,4 +82,4 @@ The last four, SC-13 with k=1 to 3 and SC-14 with k=1, fail only `ERROR_RETURN`,
 
 ## Acceptance
 
-F03-1 to F03-19, F03-21 to F03-24, and F07-1 to F07-3 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_broken_drivers.py` and `tests/test_judgement.py`, those of the runs of normal checks in `tests/test_normal.py`, those of the two lists in `tests/native_sim/test_command.py` and `tests/test_failure_lists.py`, and [the development environment](../development.md) says how to run them.
+F03-1 to F03-25, and F07-1 to F07-3 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_broken_drivers.py` and `tests/test_judgement.py`, those of the runs of normal checks in `tests/test_normal.py`, those of the two lists in `tests/native_sim/test_command.py` and `tests/test_failure_lists.py`, and [the development environment](../development.md) says how to run them.

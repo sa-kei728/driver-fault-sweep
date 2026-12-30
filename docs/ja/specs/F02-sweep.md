@@ -48,4 +48,4 @@
 
 ## 受け入れ
 
-`docs/requirements.md` のF02-1からF02-7と、F02-9です。テストは `tests/native_sim/test_sweep.py`、F02-9のテストは `tests/test_report.py` と `tests/native_sim/test_broken_drivers.py` にあり、動かし方は[開発環境](../development.md)にあります。
+`docs/requirements.md` のF02-1からF02-10です。テストは `tests/native_sim/test_sweep.py`、F02-9とF02-10のテストは `tests/test_report.py` と `tests/native_sim/test_broken_drivers.py` にあり、動かし方は[開発環境](../development.md)にあります。

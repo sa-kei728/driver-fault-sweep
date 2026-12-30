@@ -82,4 +82,4 @@ P3T1755、ADT7420、SB-TSI、MCP7940N、AT24の無改造のドライバは、総
 
 ## 受け入れ
 
-`docs/requirements.md` のF03-1からF03-19、F03-21からF03-24、F07-1からF07-3です。テストは `tests/native_sim/test_broken_drivers.py` と `tests/test_judgement.py`、正常系の確認の実行のテストは `tests/test_normal.py`、2つの一覧のテストは `tests/native_sim/test_command.py` と `tests/test_failure_lists.py` にあり、動かし方は[開発環境](../development.md)にあります。
+`docs/requirements.md` のF03-1からF03-25、F07-1からF07-3です。テストは `tests/native_sim/test_broken_drivers.py` と `tests/test_judgement.py`、正常系の確認の実行のテストは `tests/test_normal.py`、2つの一覧のテストは `tests/native_sim/test_command.py` と `tests/test_failure_lists.py` にあり、動かし方は[開発環境](../development.md)にあります。
