@@ -13,7 +13,7 @@ Drivers are hard to test for a failed transfer: a real board rarely fails at the
 3. **Time:** the operation ended within a set time.
 4. **Remaining value:** right after the operation, the driver gives the old value or the new one, and not a mixture.
 
-**Status:** the first version is v0.1. Its [release](https://github.com/sa-kei728/driver-fault-sweep/releases) says what it does and what its limits are. One command builds a program with the driver, and shows the results. It can fail each transfer of an operation in turn, judge the first three points, leave out what the driver does on purpose, and list the devices. The first version covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1. `main` is on the way to v0.2: it also covers the ADT7420, the SB-TSI, the memory of the clock MCP7940N, and the EEPROM AT24, judges the remaining value, tries some values without a fault, and tries each driver in two builds, so that a variable that was never set does not look right by chance.
+**Status:** this is v0.2. The [releases](https://github.com/sa-kei728/driver-fault-sweep/releases) say what each version does and what its limits are. One command builds a program with the drivers, and shows the results. It fails each transfer of an operation in turn, judges the four points, tries some values without a fault, leaves out what a driver does on purpose, and lists the devices. It covers the unmodified I2C drivers of Zephyr v4.5.1 for five parts: the temperature sensors P3T1755, ADT7420, and SB-TSI, the memory of the clock MCP7940N, and the EEPROM AT24. It tries each driver in two builds, so that a variable that was never set does not look right by chance.
 
 ## Getting Started
 
