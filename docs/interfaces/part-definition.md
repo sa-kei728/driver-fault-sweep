@@ -88,3 +88,7 @@ These are mistakes: an item that is missing, unknown, or there twice, a value th
 ## What it cannot describe
 
 It covers sensors with one value and two modes: continuous, and one conversion at a time. It has no words for interrupts, pages of registers, checksums, or a register that changes when it is read. Emulators that somebody wrote by hand serve the other parts.
+
+## What compatibility does not cover
+
+[Versions and compatibility](../rules.md#versions-and-compatibility) covers the items, their meaning, and how the emulator behaves. The wording of the messages about mistakes, `part.py` itself, and the files that it writes can change in every version.

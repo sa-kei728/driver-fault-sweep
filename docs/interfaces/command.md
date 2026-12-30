@@ -212,3 +212,13 @@ The number is apart from the version of the tool. It goes up when a program that
 From 2 to 3, the `status` of a scenario can also be `not tried`.
 
 No program in this repository reads the file, so there are no samples of older forms here. The lists of [exemptions](#exemptions) and of [known problems](#known-problems) are settings that a person writes. They have no number.
+
+## What Compatibility Does Not Cover
+
+[Versions and compatibility](../rules.md#versions-and-compatibility) covers what this document describes, except for these. They can change in every version:
+
+- The wording and the layout of the table and of the messages, also the text of each `reason` in the JSON file. A program reads the exit code and the other fields instead.
+- The files in the output folder, except for the programs that are named at the top.
+- The other commands of `scripts/zephyr.py`, and the modules and functions in Python. They are for the work on this tool.
+
+New parts, scenarios, and normal checks are new features. A driver that passed can fail one of them.

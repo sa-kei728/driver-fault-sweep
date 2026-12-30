@@ -88,3 +88,7 @@ A local variable that the driver never sets has whatever was there before, and t
 | 2 | An option is missing or wrong, or does not go with the others |
 
 With every other code, the program crashed. A message says why the program stopped. With each code other than 0, and when somebody kills the program, the report is not whole. Its `transfer` lines are still right: each is written before the driver gets the result of the transfer. The last line may lack its end, and does not count then.
+
+## What compatibility does not cover
+
+[Versions and compatibility](../rules.md#versions-and-compatibility) does not cover this interface. Both sides are in this repository, and can change together in every version. Use a program only with the version of the tool that built it.
