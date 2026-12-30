@@ -3,6 +3,7 @@
 import dataclasses
 import json
 import unittest
+from pathlib import Path
 
 from driver_fault_sweep.devices import Device
 from driver_fault_sweep.judgement import judge, judge_values
@@ -21,7 +22,7 @@ from driver_fault_sweep.program import (
     ValueRun,
     describe,
 )
-from driver_fault_sweep.record import as_json
+from driver_fault_sweep.record import FORMAT, as_json
 from driver_fault_sweep.report import (
     EXIT_FAILED,
     EXIT_NOT_TESTED,
@@ -33,6 +34,7 @@ from driver_fault_sweep.report import (
 from driver_fault_sweep.sweep import Outcome, Pair, Result, Status
 from driver_fault_sweep.trials import Trial
 
+ROOT = Path(__file__).resolve().parent.parent
 SCENARIOS = tuple(Scenario(name, f"device of {name}", 2, False, 3) for name in ("one", "two"))
 CHECKS = (NormalCheck("check", "device of one", 1, (5_500_000,)),)
 LISTING = Listing("1.2.3", "a board", "zero", SCENARIOS, CHECKS)
@@ -188,6 +190,14 @@ class Table(unittest.TestCase):
 
 
 class Json(unittest.TestCase):
+    def test_the_number_of_the_format_comes_first_and_is_the_documented_one(self) -> None:
+        self.assertEqual(next(iter(as_json(report(swept(PASSED))).items())), ("format", FORMAT))
+        for folder in ("docs", "docs/ja"):
+            with self.subTest(folder=folder):
+                text = (ROOT / folder / "interfaces" / "command.md").read_text(encoding="utf-8")
+                [row] = [line for line in text.splitlines() if line.startswith("| `format` |")]
+                self.assertIn(f" `{FORMAT}`", row)
+
     def test_a_device_without_a_scenario(self) -> None:
         found = as_json(report(swept(PASSED)))["devices"]
         self.assertEqual(

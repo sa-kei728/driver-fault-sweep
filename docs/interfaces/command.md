@@ -108,6 +108,7 @@ One object in UTF-8. A field without a value is `null`.
 
 | Field | Type | Meaning |
 |---|---|---|
+| `format` | whole number | [The number of the format](#number-of-the-format), now `3` |
 | `zephyr` | text | The version of Zephyr |
 | `board` | text | The board that the program was built for |
 | `builds` | array of texts | How the programs fill uninitialized variables: `zero`, `pattern`, or both, in the order of the programs |
@@ -197,3 +198,17 @@ Each build of a pair of a normal check:
 | `run` | object | `was_set` has the `value_micro` that the device was given and the `before_micro` that it had before, or the `data` that the driver was to write. `read` has the `result`, the `value_micro`, and the `data` of the driver, and the `conversion`. Each is `null` when the run did not come to it |
 
 The run of a scenario has `before`, `transfers`, `operated`, `retried`, and `checked`. Their fields are those of [the program](program.md), with two differences: `operated.after` and `checked.after` hold the `value_micro`, the `state`, the `data`, and the `conversion` after the operation, and a transfer without a `first_byte` has `null` there.
+
+### Number of the Format
+
+The number is apart from the version of the tool. It goes up when a program that reads the older form would read the new one wrongly or stop: a field goes away, or gets another name, type, unit, or meaning, or a field with a fixed list of values gets a new value. A new field alone does not raise it, so ignore the fields that you do not know. Refuse a file with a number that you do not know.
+
+| Number | Written by | How to tell |
+|---|---|---|
+| 1 | `v0.1.0` | No `format`, and no `builds` at the top |
+| 2 | `v0.2.0` | No `format`, but `builds` at the top |
+| 3 | Later versions | `format` is `3` |
+
+From 2 to 3, the `status` of a scenario can also be `not tried`.
+
+No program in this repository reads the file, so there are no samples of older forms here. The lists of [exemptions](#exemptions) and of [known problems](#known-problems) are settings that a person writes. They have no number.
