@@ -17,7 +17,7 @@ It fulfils REQ-034 to REQ-036 and REQ-047 in `docs/requirements.md`, and REQ-028
 - It takes the options of the tool as they are, and hands them on. So a new option of the tool works here too.
 - A build that fails, or a missing Zephyr, ends with 2. With 1, a CI would blame the driver.
 - What the command says about the build goes to the error output. The output has only the results.
-- The CI gives the command [the list of the known problems](../interfaces/command.md#known-problems), `app/known-problems.json`. So the check fails at a new problem, and also when a known one is gone. Without the list, the command ends with 1 for the known problems too.
+- The CI gives the command two lists. With [the exemptions](../interfaces/command.md#exemptions), `app/exemptions.json`, what a driver does on purpose passes. With [the known problems](../interfaces/command.md#known-problems), `app/known-problems.json`, the check fails at a new problem, and also when a known one is gone. Without the lists, the command ends with 1 for these too.
 - Only the packages of Ubuntu need administrator rights, once, when the environment is prepared. The command itself needs none, and no board.
 
 ## Parts
@@ -26,7 +26,8 @@ It fulfils REQ-034 to REQ-036 and REQ-047 in `docs/requirements.md`, and REQ-028
 |---|---|
 | `scripts/zephyr.py`: finds Zephyr, starts the build, and calls the tool | Yes: only which test of Zephyr has to be there |
 | `driver_fault_sweep/program.py`: builds the program | No |
-| `.github/workflows/zephyr.yml`: calls the same command, with the list of the known problems | No |
+| `.github/workflows/zephyr.yml`: calls the same command, with both lists | No |
+| `app/exemptions.json`: what the unmodified drivers do on purpose, with the reasons | Yes |
 | `app/known-problems.json`: the known problems of the unmodified drivers | Yes |
 
 ## Acceptance

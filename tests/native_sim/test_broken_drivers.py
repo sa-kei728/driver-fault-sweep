@@ -28,9 +28,11 @@ MIXTURE: Name = ("SC-8", 2)
 SET_BIT: Name = ("SC-9", 1)
 KEEP_BIT: Name = ("SC-10", 1)
 GARBAGE = {Item.ERROR_RETURN, Item.RECOVERY, Item.REMAINING_VALUE}
+# The one of the AT24 tries again on purpose, so app/exemptions.json has these.
+RETRIED = {name: {Item.ERROR_RETURN} for name in (("SC-13", 1), ("SC-13", 2), ("SC-13", 3), ("SC-14", 1))}
 KNOWN: dict[str, dict[Name, set[Item]]] = {
-    UNMODIFIED: {MIXTURE: {Item.REMAINING_VALUE}, KEEP_BIT: GARBAGE},
-    UNMODIFIED_PATTERN: {MIXTURE: {Item.REMAINING_VALUE}, SET_BIT: GARBAGE},
+    UNMODIFIED: {MIXTURE: {Item.REMAINING_VALUE}, KEEP_BIT: GARBAGE, **RETRIED},
+    UNMODIFIED_PATTERN: {MIXTURE: {Item.REMAINING_VALUE}, SET_BIT: GARBAGE, **RETRIED},
 }
 # The pairs in which the read of the temperature fails, and the one in which a one-shot reading cannot start.
 READS: tuple[Name, ...] = (("SC-1", 1), ("SC-2", 2))
@@ -96,9 +98,9 @@ def running(program: Path) -> list[str]:
 
 class UnmodifiedDriver(unittest.TestCase):
     # Covers: F02-9, F03-15, F07-2
-    def test_passes_everything_except_the_known_problems(self) -> None:
+    def test_passes_everything_except_the_known_problems_and_the_retries(self) -> None:
         for build, known in KNOWN.items():
-            self.assertEqual(len(judged(build)), 24)
+            self.assertEqual(len(judged(build)), 28)
             for name, pair in judged(build).items():
                 with self.subTest(build=build, pair=name):
                     expected = {
@@ -134,9 +136,10 @@ class UnmodifiedDriver(unittest.TestCase):
     def test_an_old_value_passes_the_remaining_value(self) -> None:
         self.assertIn("left the value 20", reason(UNMODIFIED, ("SC-5", 1), Item.REMAINING_VALUE))
 
+    # Covers: F02-10, F03-25
     def test_reads_each_value_without_a_fault(self) -> None:
         for build in KNOWN:
-            self.assertEqual(len(values(build)), 17)
+            self.assertEqual(len(values(build)), 21)
             for name, judgement in values(build).items():
                 with self.subTest(build=build, value=name):
                     self.assertIs(judgement and judgement.verdict, Verdict.PASSED)

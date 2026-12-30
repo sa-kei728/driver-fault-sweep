@@ -8,6 +8,7 @@
 
 #include <zephyr/device.h>
 #include <zephyr/drivers/emul.h>
+#include <zephyr/sys/util.h>
 
 #include "scenario.h"
 
@@ -18,6 +19,10 @@
 #define FIRST_BYTE(offset)  ((uint8_t)~SECOND_BYTE(offset))
 #define SECOND_BYTE(offset) ((uint8_t)((offset) ^ 0x5a))
 #define THIRD_BYTE(offset)  ((uint8_t)((offset) ^ 0x55))
+
+/* The bytes of a range with such a content. The length has to be a number, and not an expression. */
+#define MEMORY_BYTES(_content, _offset, _length) {LISTIFY(_length, MEMORY_BYTE, (,), _content, _offset)}
+#define MEMORY_BYTE(_index, _content, _offset)   _content(_offset + _index)
 
 struct memory {
 	size_t size;

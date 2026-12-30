@@ -18,6 +18,7 @@ from driver_fault_sweep.report import EXIT_FAILED, EXIT_NOT_TESTED, EXIT_PASSED
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 KNOWN_PROBLEMS = ROOT / "app/known-problems.json"
+EXEMPTIONS = ROOT / "app/exemptions.json"
 # Its resume hides the error of the second transfer, so one pair of the P3T1755 fails.
 BROKEN = "ignores_resume_error"
 # It reads the temperature once more, so the error return of these two pairs fails.
@@ -33,13 +34,17 @@ ON_PURPOSE = tuple(
     for scenario, number, address in (("SC-1", 1, "0x48"), ("SC-2", 2, "0x49"))
 )
 
-ALL_DEVICES = "adt7420@4a, mcp7940n@6f, p3t1755@48, p3t1755@49, sb-tsi@4c"
+ALL_DEVICES = "adt7420@4a, at24@50, mcp7940n@6f, p3t1755@48, p3t1755@49, sb-tsi@4c"
 # This one shows only when uninitialized variables are not 0.
 ONLY_PATTERN = "SC-9"
 
 
 def known_problems() -> list[dict[str, Any]]:
     return list(json.loads(KNOWN_PROBLEMS.read_text(encoding="utf-8"))["known_problems"])
+
+
+def exemptions() -> list[dict[str, Any]]:
+    return list(json.loads(EXEMPTIONS.read_text(encoding="utf-8"))["exemptions"])
 
 
 def command(*arguments: object) -> "subprocess.CompletedProcess[str]":
@@ -55,7 +60,7 @@ class Command(unittest.TestCase):
         self.exemptions = Path(folder.name) / "exemptions.json"
         # So that only what these tests break decides about the exit code.
         shown = [problem for problem in known_problems() if problem["scenario"] != ONLY_PATTERN]
-        self.known = ("--known-problems", self.list_of(shown))
+        self.known = ("--exemptions", EXEMPTIONS, "--known-problems", self.list_of(shown))
 
     def list_of(self, entries: Sequence[object]) -> Path:
         file = self.file.parent / "known.json"
@@ -66,8 +71,8 @@ class Command(unittest.TestCase):
         return json.loads(self.file.read_text(encoding="utf-8"))
 
     def with_exemptions(self, *entries: object) -> "subprocess.CompletedProcess[str]":
-        self.exemptions.write_text(json.dumps({"exemptions": entries}), encoding="utf-8")
-        return command(program(RETRIES), "--exemptions", self.exemptions, "--json", self.file, *self.known)
+        self.exemptions.write_text(json.dumps({"exemptions": [*entries, *exemptions()]}), encoding="utf-8")
+        return command(program(RETRIES), *self.known, "--exemptions", self.exemptions, "--json", self.file)
 
     def with_known_problems(self, *entries: object) -> "subprocess.CompletedProcess[str]":
         return command(program(), "--scenario=SC-8", "--known-problems", self.list_of(entries))
@@ -97,7 +102,7 @@ class Command(unittest.TestCase):
         done = command(program(BROKEN), "--json", self.file)
         rows = {tuple(line.split()[:2]): line for line in done.stdout.splitlines() if line.startswith("SC-")}
         pairs = [(scenario["name"], pair) for scenario in self.written()["scenarios"] for pair in scenario["pairs"]]
-        self.assertEqual(len(pairs), 24)
+        self.assertEqual(len(pairs), 28)
         for scenario, pair in pairs:
             with self.subTest(scenario=scenario, number=pair["number"]):
                 row = rows[scenario, str(pair["number"])]
@@ -108,7 +113,7 @@ class Command(unittest.TestCase):
                 transfers = run(program(BROKEN), scenario, fail=pair["number"]).transfers
                 self.assertEqual(build["run"]["transfers"], [vars(transfer) for transfer in transfers])
 
-    # Covers: F04-3, F04-4
+    # Covers: F04-3, F04-4, F04-7
     def test_the_conditions_are_in_the_table_and_in_the_file(self) -> None:
         done = command(program(), "--json", self.file, *self.known)
         self.assertEqual((done.returncode, done.stderr), (EXIT_PASSED, ""))
@@ -121,6 +126,8 @@ class Command(unittest.TestCase):
         )
         devices = {scenario["device"] for scenario in written["scenarios"]}
         self.assertEqual(devices, set(ALL_DEVICES.split(", ")))
+        [parts] = [part.splitlines()[1:] for part in done.stdout.split("\n\n") if part.startswith("Part ")]
+        self.assertEqual([row.split()[0] for row in parts[:5]], ["p3t1755", "adt7420", "sb-tsi", "mcp7940n", "at24"])
 
     # Covers: F04-8, F04-9
     def test_both_kinds_of_pairs_are_in_one_table_and_counted_apart(self) -> None:
@@ -152,7 +159,7 @@ class Command(unittest.TestCase):
     # Covers: F02-9, F04-6, F06-4
     def test_a_problem_of_one_build_fails_the_pair_and_names_the_build(self) -> None:
         both = (program(), program(UNMODIFIED_PATTERN))
-        done = command(*both, "--json", self.file, "--known-problems", KNOWN_PROBLEMS)
+        done = command(*both, "--exemptions", EXEMPTIONS, "--json", self.file, "--known-problems", KNOWN_PROBLEMS)
         self.assertEqual((done.returncode, done.stderr), (EXIT_PASSED, ""))
         for scenario, build in (("SC-9", "pattern"), ("SC-10", "zero")):
             with self.subTest(scenario):
@@ -161,7 +168,14 @@ class Command(unittest.TestCase):
                 [found] = [found for found in self.written()["scenarios"] if found["name"] == scenario]
                 self.assertEqual([pair["failed_in"] for pair in found["pairs"]], [[build], []])
         # Without the list, the same is a failure.
-        self.assertEqual(command(*both).returncode, EXIT_FAILED)
+        self.assertEqual(command(*both, "--exemptions", EXEMPTIONS).returncode, EXIT_FAILED)
+
+    def test_the_program_leaves_no_file_where_it_runs(self) -> None:
+        folder = self.file.parent
+        before = set(folder.iterdir())
+        done = subprocess.run([program(), "--scenario=SC-14"], cwd=folder, check=False, capture_output=True, text=True)
+        self.assertIn('"event":"checked"', done.stdout)
+        self.assertEqual(set(folder.iterdir()), before)
 
     def test_programs_that_do_not_belong_together_are_not_tried(self) -> None:
         for first, second, expected in (
@@ -181,14 +195,15 @@ class Command(unittest.TestCase):
         self.assertRegex(lines[5], "^adt7420@4a +0x4a +SC-5, SC-6, SC-7 +NC-2$")
         self.assertRegex(lines[6], "^sb-tsi@4c +0x4c +SC-8 +NC-3$")
         self.assertRegex(lines[7], "^mcp7940n@6f +0x6f +SC-9, SC-10, SC-11, SC-12 +NC-4$")
-        self.assertEqual(lines[8], "")
+        self.assertRegex(lines[8], "^at24@50 +0x50 +SC-13, SC-14 +NC-5$")
+        self.assertEqual(lines[9], "")
         listed = [(device["name"], device["address"]) for device in self.written()["devices"]]
         expected = [("p3t1755@48", 0x48), ("p3t1755@49", 0x49), ("adt7420@4a", 0x4A), ("sb-tsi@4c", 0x4C)]
-        self.assertEqual(listed, [*expected, ("mcp7940n@6f", 0x6F)])
+        self.assertEqual(listed, [*expected, ("mcp7940n@6f", 0x6F), ("at24@50", 0x50)])
 
     # Covers: F05-2
     def test_a_device_without_a_scenario_is_not_supported_and_changes_nothing_else(self) -> None:
-        command(program(), "--json", self.file)
+        command(program(), "--json", self.file, *self.known)
         alone = self.written()["scenarios"]
         done = command(program(MORE_DEVICES), "--json", self.file, *self.known)
         self.assertEqual((done.returncode, done.stderr), (EXIT_PASSED, ""))
@@ -244,7 +259,7 @@ class Command(unittest.TestCase):
     def test_the_table_is_there_when_the_file_cannot_be_written(self) -> None:
         done = command(program(), "--json", self.file / "in a folder that is missing")
         self.assertEqual(done.returncode, EXIT_NOT_TESTED)
-        self.assertIn("Pairs with a failed transfer: 24, of which 22 passed", done.stdout)
+        self.assertIn("Pairs with a failed transfer: 28, of which 22 passed", done.stdout)
         self.assertIn(self.file.name, done.stderr)
 
     # Covers: F03-9
@@ -279,7 +294,24 @@ class Command(unittest.TestCase):
         done = self.with_exemptions(ON_PURPOSE[0])
         self.assertEqual(done.returncode, EXIT_FAILED)
         reason = "SC-1, k=1, error return: SC-1 reads once more on purpose"
-        self.assertIn(f"\n\nExemptions used: 1\n{reason}\n\n", done.stdout)
+        self.assertIn(f"\n\nExemptions used: 5\n{reason}\n", done.stdout)
+
+    # Covers: F03-20
+    def test_the_retries_of_the_at24_pass_with_the_exemptions_of_the_repository(self) -> None:
+        both = (program(), program(UNMODIFIED_PATTERN))
+        for scenario, count in (("SC-13", 3), ("SC-14", 1)):
+            with self.subTest(scenario):
+                chosen = (*both, f"--scenario={scenario}", "--json", self.file)
+                self.assertEqual(command(*chosen).returncode, EXIT_FAILED)
+                self.assertEqual(command(*chosen, "--exemptions", EXEMPTIONS).returncode, EXIT_PASSED)
+                [found] = self.written()["scenarios"]
+                self.assertEqual([pair["verdict"] for pair in found["pairs"]], ["passed"] * count)
+        shown = command(*both, "--exemptions", EXEMPTIONS, "--known-problems", KNOWN_PROBLEMS)
+        self.assertEqual(shown.returncode, EXIT_PASSED)
+        used = [f"{entry['scenario']}, k={entry['number']}, error return: {entry['reason']}" for entry in exemptions()]
+        self.assertEqual(len(used), 4)
+        self.assertIn("\n\n" + "\n".join(["Exemptions used: 4", *used]) + "\n\n", shown.stdout)
+        self.assertRegex(shown.stdout, r"\nat24  +4 of 4 passed  +4 of 4 passed\n")
 
     # Covers: F06-4
     def test_a_difference_to_the_known_problems_fails(self) -> None:

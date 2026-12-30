@@ -20,7 +20,7 @@
 /* What native_sim stores for a number that was not given. */
 #define NOT_GIVEN  INT32_MAX
 
-static const struct part *const parts[] = {&p3t1755_part, &adt7420_part, &sb_tsi_part, &mcp7940n_part};
+static const struct part *const parts[] = {&p3t1755_part, &adt7420_part, &sb_tsi_part, &mcp7940n_part, &at24_part};
 
 static char *scenario_name;
 static int fail_number;

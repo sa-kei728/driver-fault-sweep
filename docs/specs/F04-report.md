@@ -32,4 +32,4 @@ It fulfils REQ-026 to REQ-030, REQ-045, REQ-053, and REQ-054 in `docs/requiremen
 
 ## Acceptance
 
-F04-1 to F04-6, F04-8, and F04-9 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_command.py` and `tests/test_report.py`, and [the development environment](../development.md) says how to run them.
+F04-1 to F04-9 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_command.py` and `tests/test_report.py`, and [the development environment](../development.md) says how to run them.

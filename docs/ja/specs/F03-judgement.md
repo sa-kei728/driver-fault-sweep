@@ -53,16 +53,18 @@
 | `app/src/main.c`: 操作の前後の値を読み、操作の時間を測り、やり直し、報告する | 知らない |
 | `app/src/temperature.c`: 温度センサーに共通の、最後の読み取りと、そこで期待する温度 | 温度センサーであることだけ |
 | `app/src/memory.c`: 操作の前にメモリに入れるバイトと、操作の後に書くバイト | メモリであることだけ |
-| `app/src/p3t1755.c`、`app/src/adt7420.c`、`app/src/sb_tsi.c`、`app/src/mcp7940n.c`: 設定を戻すシナリオはどれか、部品の中でドライバが変更できるもの、正常系の確認の値か範囲 | 知っている |
+| `app/src/p3t1755.c`、`app/src/adt7420.c`、`app/src/sb_tsi.c`、`app/src/mcp7940n.c`、`app/src/at24.c`: 設定を戻すシナリオはどれか、部品の中でドライバが変更できるもの、正常系の確認の値か範囲 | 知っている |
 
 ## 壊したドライバ
 
 どれも `tests/native_sim/broken_drivers/` にある差分で、1行目に、何をするドライバかが書いてあります。最後の2つはMCP7940N、ほかはP3T1755のドライバです。
 
-P3T1755、ADT7420、SB-TSI、MCP7940Nの無改造のドライバは、総当たりの24組のうち21組と、正常系の確認の17組すべてで、どの項目にも合格します。残りの3組は、わざと入れたものではなく、ドライバの問題です。
+P3T1755、ADT7420、SB-TSI、MCP7940N、AT24の無改造のドライバは、総当たりの28組のうち21組と、正常系の確認の21組すべてで、どの項目にも合格します。残りの7組のうち3組は、わざと入れたものではなく、ドライバの問題です。
 
 - SC-8のk=2は、`REMAINING_VALUE` が不合格です。SB-TSIのドライバが、小数部を読む前に整数部を保存するためです。
 - SC-9のk=1とSC-10のk=1は、`ERROR_RETURN`、`RECOVERY`、`REMAINING_VALUE` が不合格です。MCP7940Nのドライバは、曜日のレジスタを読めなかったとき、値を入れていない変数を使い続け、レジスタに書くことがあるためです。SC-9は `pattern` のビルドだけ、SC-10は `zero` のビルドだけで不合格になります。
+
+残りの4組(SC-13のk=1から3と、SC-14のk=1)は、`ERROR_RETURN` だけが不合格です。これは意図した動作です。メモリは1ページを書き込んでいる間は応答しないので、AT24のドライバは数ミリ秒の間やり直し、成功すると0を返します。`app/exemptions.json` でこの理由を付けて除外しているので、4組は合格になり、結果に件数が表示されます。
 
 | 差分 | 不合格になる項目 |
 |---|---|
@@ -80,4 +82,4 @@ P3T1755、ADT7420、SB-TSI、MCP7940Nの無改造のドライバは、総当た�
 
 ## 受け入れ
 
-`docs/requirements.md` のF03-1からF03-19、F03-21からF03-24、F07-1からF07-3です。テストは `tests/native_sim/test_broken_drivers.py` と `tests/test_judgement.py`、正常系の確認の実行のテストは `tests/test_normal.py`、2つの一覧のテストは `tests/native_sim/test_command.py` と `tests/test_failure_lists.py` にあり、動かし方は[開発環境](../development.md)にあります。
+`docs/requirements.md` のF03-1からF03-25、F07-1からF07-3です。テストは `tests/native_sim/test_broken_drivers.py` と `tests/test_judgement.py`、正常系の確認の実行のテストは `tests/test_normal.py`、2つの一覧のテストは `tests/native_sim/test_command.py` と `tests/test_failure_lists.py` にあり、動かし方は[開発環境](../development.md)にあります。

@@ -9,6 +9,7 @@ list(APPEND EXTRA_DTC_OVERLAY_FILE ${P3T1755_TEST}/boards/native_sim.overlay)
 list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/adt7420.overlay)
 list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/sb_tsi.overlay)
 list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/mcp7940n.overlay)
+list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/at24.overlay)
 
 # A local variable that the driver never sets has what the stack had there. The compiler can fill it instead.
 set(UNINITIALIZED zero CACHE STRING "Fill uninitialized local variables: zero or pattern")
@@ -34,6 +35,7 @@ target_sources(app PRIVATE
   src/adt7420.c
   src/sb_tsi.c
   src/mcp7940n.c
+  src/at24.c
   ${P3T1755_TEST}/src/p3t1755_emul.c)
 target_include_directories(app PRIVATE ${P3T1755_TEST}/src ${P3T1755_DRIVER} ${ADT7420_DRIVER})
 target_compile_definitions(app PRIVATE UNINITIALIZED="${UNINITIALIZED}")

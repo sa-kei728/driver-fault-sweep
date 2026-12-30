@@ -42,10 +42,10 @@ It fulfils REQ-006 to REQ-013 and REQ-044 in `docs/requirements.md`.
 | `driver_fault_sweep/trials.py`: tries each program, and puts the results of the builds together | No |
 | `app/src/temperature.c`: the operations of the scenarios, and the temperatures that they expect, for all temperature sensors | Only that it is a temperature sensor |
 | `app/src/memory.c`: fills a memory, writes a range, and reads it back | Only that it is a memory |
-| `app/src/p3t1755.c`, `app/src/adt7420.c`, `app/src/sb_tsi.c`, `app/src/mcp7940n.c`: the scenarios of each part | Yes |
+| `app/src/p3t1755.c`, `app/src/adt7420.c`, `app/src/sb_tsi.c`, `app/src/mcp7940n.c`, `app/src/at24.c`: the scenarios of each part | Yes |
 
 To see what the tool does with a driver that has a fault, `app/CMakeLists.txt` takes a patch as `DRIVER_PATCH`. The patch changes one file of a driver. The build puts it on a copy in its own folder, and builds that copy instead of the file. The source of Zephyr stays as it is. The patches are in `tests/native_sim/broken_drivers/`.
 
 ## Acceptance
 
-F02-1 to F02-7 and F02-9 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_sweep.py`, that of F02-9 in `tests/test_report.py` and `tests/native_sim/test_broken_drivers.py`, and [the development environment](../development.md) says how to run them.
+F02-1 to F02-10 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_sweep.py`, those of F02-9 and F02-10 in `tests/test_report.py` and `tests/native_sim/test_broken_drivers.py`, and [the development environment](../development.md) says how to run them.

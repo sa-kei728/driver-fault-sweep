@@ -13,13 +13,14 @@ from driver_fault_sweep.program import FILLS
 from driver_fault_sweep.report import EXIT_NOT_TESTED, EXIT_PASSED
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+EXEMPTIONS = "app/exemptions.json"
 KNOWN_PROBLEMS = "app/known-problems.json"
-COMMAND = f"python3 scripts/zephyr.py sweep --known-problems {KNOWN_PROBLEMS}"
+COMMAND = f"python3 scripts/zephyr.py sweep --exemptions {EXEMPTIONS} --known-problems {KNOWN_PROBLEMS}"
 WORKFLOW = ROOT / ".github/workflows/zephyr.yml"
 # These tests run on the computer of a developer and in the CI, so both have to come to these judgements.
 PASSED = {"error_return": "passed", "recovery": "passed", "time": "passed", "remaining_value": "passed"}
 TRANSFERS = {"SC-1": 1, "SC-2": 2, "SC-4": 2, "SC-5": 1, "SC-6": 2, "SC-7": 2, "SC-8": 2}
-TRANSFERS.update({"SC-9": 2, "SC-10": 2, "SC-11": 4, "SC-12": 4})
+TRANSFERS.update({"SC-9": 2, "SC-10": 2, "SC-11": 4, "SC-12": 4, "SC-13": 3, "SC-14": 1})
 JUDGED = {
     (scenario, number + 1, build): PASSED
     for scenario, count in TRANSFERS.items()
@@ -29,6 +30,8 @@ JUDGED = {
 MIXTURE = {**PASSED, "remaining_value": "failed"}
 GARBAGE = {**dict.fromkeys(PASSED, "failed"), "time": "passed"}
 JUDGED.update({("SC-8", 2, "zero"): MIXTURE, ("SC-8", 2, "pattern"): MIXTURE})
+RETRIED = {**PASSED, "error_return": "exempt"}
+JUDGED.update({name: RETRIED for name in JUDGED if name[0] in ("SC-13", "SC-14")})
 JUDGED.update({("SC-9", 1, "pattern"): GARBAGE, ("SC-10", 1, "zero"): GARBAGE})
 
 
@@ -62,6 +65,8 @@ class OneCommand(unittest.TestCase):
             sudo.write_text(f"#!/bin/sh\ntouch '{used}'\nexit 1\n", encoding="utf-8")
             sudo.chmod(0o755)
             done = sweep(
+                "--exemptions",
+                ROOT / EXEMPTIONS,
                 "--known-problems",
                 ROOT / KNOWN_PROBLEMS,
                 "--json",
@@ -73,7 +78,7 @@ class OneCommand(unittest.TestCase):
             self.assertEqual(judged(json.loads(results.read_text(encoding="utf-8"))), JUDGED)
         self.assertRegex(
             done.stdout,
-            "^adt7420@4a, mcp7940n@6f, p3t1755@48, p3t1755@49, sb-tsi@4c on native_sim/native/64, Zephyr 4.5.1, "
+            "^adt7420@4a, at24@50, mcp7940n@6f, p3t1755@48, p3t1755@49, sb-tsi@4c on native_sim/native/64, Zephyr 4.5.1, "
             "uninitialized variables: zero, pattern\n",
         )
 

@@ -3,9 +3,9 @@
 #include <zephyr/drivers/bbram.h>
 #include <zephyr/drivers/emul_bbram.h>
 #include <zephyr/drivers/i2c.h>
-#include <zephyr/drivers/i2c_emul.h>
 #include <zephyr/sys/util.h>
 
+#include "i2c_fault.h"
 #include "memory.h"
 #include "scenario.h"
 
@@ -21,7 +21,6 @@
 /* A range inside the memory, away from both ends. */
 #define OFFSET          13
 #define LENGTH          4
-#define FOUR(_byte)     {_byte(OFFSET), _byte(OFFSET + 1), _byte(OFFSET + 2), _byte(OFFSET + 3)}
 
 static const struct memory memory = {
 	.size = MEMORY_SIZE,
@@ -30,36 +29,25 @@ static const struct memory memory = {
 	.set = emul_bbram_backend_set_data,
 };
 static const struct area range = {.address = OFFSET, .length = LENGTH};
-static const uint8_t second_bytes[] = FOUR(SECOND_BYTE);
-static const uint8_t third_bytes[] = FOUR(THIRD_BYTE);
+static const uint8_t second_bytes[] = MEMORY_BYTES(SECOND_BYTE, OFFSET, LENGTH);
+static const uint8_t third_bytes[] = MEMORY_BYTES(THIRD_BYTE, OFFSET, LENGTH);
 static uint8_t data[LENGTH];
 
-/* The emulator has no other way to its registers than a transfer. This one goes to it directly, past the bus. */
-static int transfer(const struct emul *emul, struct i2c_msg *messages, int count)
-{
-	return emul->bus.i2c->api->transfer(emul, messages, count, emul->bus.i2c->addr);
-}
-
+/* The emulator has no other way to its registers than a transfer. */
 static int set_weekday(const struct emul *emul, uint8_t value)
 {
 	uint8_t bytes[] = {WEEKDAY, value};
 	struct i2c_msg message = {.buf = bytes, .len = sizeof(bytes), .flags = I2C_MSG_WRITE | I2C_MSG_STOP};
 
-	return transfer(emul, &message, 1);
+	return i2c_fault_bypass(emul, &message, 1);
 }
 
 static int read_state(const struct emul *emul, const struct area *area, uint8_t *bytes)
 {
-	uint8_t address = area->address;
-	struct i2c_msg messages[] = {
-		{.buf = &address, .len = 1, .flags = I2C_MSG_WRITE},
-		{.buf = bytes, .len = 1, .flags = I2C_MSG_READ | I2C_MSG_RESTART | I2C_MSG_STOP},
-	};
-
 	if (area->address == MEMORY) {
 		return emul_bbram_backend_get_data(emul, 0, area->length, bytes);
 	}
-	return transfer(emul, messages, ARRAY_SIZE(messages));
+	return i2c_fault_bypass_read(emul, area->address, bytes, area->length);
 }
 
 static const struct area areas[] = {

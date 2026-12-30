@@ -92,5 +92,6 @@ extern const struct part p3t1755_part;
 extern const struct part adt7420_part;
 extern const struct part sb_tsi_part;
 extern const struct part mcp7940n_part;
+extern const struct part at24_part;
 
 #endif /* SCENARIO_H_ */
