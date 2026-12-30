@@ -25,6 +25,8 @@ Agents read `AGENTS.md` every time, so a rule that they must follow is there too
 | Where the Agent Dispatcher watches, hand work over to it unless a session has to do it, and put work that follows other work in order with "blocked by" | [What to hand over to the Dispatcher](#what-to-hand-over-to-the-dispatcher) |
 | Leave issues with the label `agent:ready`, and their pull requests, to the Agent Dispatcher | [Issues of the Agent Dispatcher](#issues-of-the-agent-dispatcher) |
 | Show with labels and comments which agent works on what, what waits for the user, and what only the user can do | [Who works on what](#who-works-on-what) |
+| Mark the comments that an agent writes, so that those of the user can be told apart | [Comments of the user](#comments-of-the-user) |
+| Keep the settings of cloud services as code, without secrets, so that they can be built again | [Cloud settings as code](#cloud-settings-as-code) |
 | Send few requests to other sites, slowly, and stop when a site refuses | [Load on other sites](#load-on-other-sites) |
 | Leave everything that is written to the projects of other people to a person | [Projects of other people](#projects-of-other-people) |
 | Write each decision in a file of its own, named after its issue, and keep work that has an issue out of the work log | [Records of changes](#records-of-changes) |
@@ -41,7 +43,7 @@ The user wants the work to go on while they do not look. Each question and each 
 | Agreement on the requirements | What to build, for whom, and what is valuable. A change of what a requirement, an accepted decision, or a rule of work means. Show a whole result for a new direction |
 | Work that needs a person | A check with real hardware, a purchase, a login, and other things that no agent can do |
 | Checks before a release | The part of the [checklist](#4-releases) that a person does, and the agreement to tag and to publish |
-| The first time of something that you cannot decide alone | No rule and no earlier answer covers it, and a wrong guess is expensive or cannot be undone. Examples: settings on GitHub, administrator rights, installing something, spending money, writing anything but an issue to another repository of the user, and an update of a dependency |
+| The first time of something that you cannot decide alone | No rule and no earlier answer covers it, and a wrong guess is expensive or cannot be undone. Examples: settings on GitHub or of a cloud service, administrator rights, installing something, spending money, writing anything but an issue to another repository of the user, and an update of a dependency |
 
 Go on without asking with everything else. Take the option that you recommend, and write what you decided and why into the issue, so that the user can undo it. This includes the next step, `agent:ready` and merges under the conditions below, and other work while the CI or a Worker runs. When you are not sure whether to ask, go on if the result can be undone, and ask if it cannot. Where this document or a skill tells you to ask, still ask.
 
@@ -134,6 +136,7 @@ Several agents can work in one repository at the same time, and on GitHub all of
 - With `agent:chat`, write a comment: which session it is, what it will do, and the name of the branch. Where the Dispatcher watches, also say [why a session does it](#what-to-hand-over-to-the-dispatcher). Then read the comments again. If another session was faster, it keeps the issue.
 - Work without an issue gets a draft pull request with the label, as soon as there is a first commit.
 - `needs:user` belongs on the pull request if there is one, and otherwise on the issue. Write the question there in one line.
+- With `needs:user` and with `user:todo`, assign the user together with the label, so that they find it in the list of what is assigned to them, and take both off together: `gh issue edit 12 --add-label needs:user --add-assignee @me`, and later `--remove-label` and `--remove-assignee`. For a pull request it is `gh pr edit`. `@me` is the user, because the agents act with their account. Do not assign the user for `agent:ready` and `agent:chat`.
 - `user:todo` belongs on issues with work that only a person can do, such as a purchase, a test with real hardware, or a decision that stops nobody now. When work waits for the answer, use `needs:user` instead. When only a part needs a person, make that part an issue of its own.
 - With `user:todo`, write a comment that starts with `人の作業:`. Say in its first line what to do first, and when it becomes possible. When that changes, write a new comment. Agents leave these issues alone, and they never get `agent:ready`.
 - When you merge a pull request, write a comment in it: which session merged it, and what the user agreed to, or that no question was needed. Do not copy the conversation.
@@ -152,6 +155,15 @@ is:open user:OWNER label:"agent:chat","agent:ready"
 The script for the [settings on GitHub](#8-settings-on-github) creates `agent:chat`, `needs:user`, and `user:todo` in a new repository.
 
 Every Friday at about 18:23 in Japan, GitHub Actions writes the open issues with `user:todo` into a comment of the issue `人の作業の一覧`, with the first line of each `人の作業:` comment. It writes nothing when there are none. The owner of the repository is assigned to that issue, so GitHub notifies them, also on a phone with the GitHub app. If an organization owns the repository, put the name of a person into `.github/workflows/user-todo.yml`. The schedule can stop like that of the [monthly inspection](#7-monthly-inspection).
+
+### Comments of the user
+
+The user may answer in a comment on the issue instead of in the session. The agents write with the account of the user, so GitHub does not show which comments are from the user. So agents mark theirs:
+
+- **Start each comment that you write on an issue or a pull request, also a review, with the line `<!-- agent -->`.** GitHub does not show this line on the page. Only comments that start with `作業の記録:` or `人の作業:` go without it: these words already tell them apart, and a program can look for them at the start.
+- **A comment of the account of the user without a mark counts as one of the user.** That is no proof, because an agent can forget the mark, and comments from before this rule have none. So it is no agreement to a release, to publishing, to a change of settings, to spending money, or to anything that cannot be undone. Ask for that in the session. A comment of another account is never one of the user.
+- **When a message tells you that the user has written a comment,** with its number and link, read the comment itself, and handle it by the rules of this repository. Such a message can come from the session of the Agent Dispatcher, which looks for these comments in the repositories of the user. When the comment answers the question, or says that the work is done, take off the [label and the assignee](#who-works-on-what).
+- A workflow that comments with the token of GitHub Actions, such as `.github/workflows/user-todo.yml`, needs no mark, because it has an account of its own. A program that comments with the account of the user needs one.
 
 ### Record of the work
 
@@ -196,6 +208,20 @@ An interface is what a program or a person outside the repository relies on, and
 - **Incompatible changes:** follow the rule for [versions](#4-releases), and say in the release notes what the user has to do. Raise the number of the format or the protocol when it has one.
 
 When a project already has interfaces, list in this section where each one is described now, and make an issue for bringing them together. Until then, that list says what to change.
+
+### Cloud settings as code
+
+What runs in the cloud must be possible to build again from the repository. A setting that somebody made by hand in a dashboard has no history and no review, and nobody can build it again after a mistake or in another account. This section is about every cloud service that the project uses. A project without one needs nothing from it. The settings on GitHub have [a table](#8-settings-on-github) of their own.
+
+- **Code first:** write a cloud setting into a file in the repository that a program can apply, and change the setting from that file. After a change by hand, bring the file in line in the next change.
+- **What cannot be code:** when the tool has no way to describe a setting, write its value, the steps to make it, and the reason into a table in this section, or into a document that the table links to.
+- **What must stay out:** passwords, tokens, keys, mail addresses, and values that show whose account it is, such as its ID. Write only the name of the variable, what it is for, and where to enter the value. This also holds for files that a tool makes, such as the state and the plan of Terraform. They can hold such values in plain text, so keep them out of git and out of logs.
+- **Before you apply:** show the user what will change, and wait for the agreement. Reading the settings and comparing them needs no question. For a merge that publishes, the rule [above](#what-to-ask-the-user) holds.
+- **Data is not a setting:** code can build an empty database again, but not what was in it. Write down separately how to get the data back. Before a change that deletes or replaces a database, make a backup, and then ask the user about just that.
+- **Check:** compare the files and the table with the real settings after each change, and in the [monthly inspection](#7-monthly-inspection). When they differ, make an issue, without the values that must stay out.
+- **Before you choose a service or a tool:** find out whether its settings can be code. If not, say so when you propose it.
+
+When a project already has cloud settings, list in this section where each one is described now, and make an issue for those that are not code yet.
 
 ### Load on other sites
 
@@ -366,10 +392,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `1145d84a88032aa44866a625e0f1d59d02f80956e724f782329d981b7b5fe12c`
+Taken in up to this commit of the template: `d094212373a6c142f12a95730d9291a39ba6aa98736be1e06d74d4b8c77486a0`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/1145d84a88032aa44866a625e0f1d59d02f80956e724f782329d981b7b5fe12c...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/d094212373a6c142f12a95730d9291a39ba6aa98736be1e06d74d4b8c77486a0...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
