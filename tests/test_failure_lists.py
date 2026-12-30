@@ -10,12 +10,14 @@ from typing import Any
 from driver_fault_sweep.failure_lists import Kind, Listed, ListError, check, exempt, load
 from driver_fault_sweep.judgement import Item, Judged, Judgement, Verdict, failed, judge_value, passed
 from driver_fault_sweep.normal import ValuePair
-from driver_fault_sweep.program import Listing, NormalCheck, Reading, Run, Scenario, Transfer, ValueRun
-from driver_fault_sweep.report import EXIT_FAILED, EXIT_NOT_TESTED, EXIT_PASSED, Report, as_json, exit_code, table
+from driver_fault_sweep.program import Content, Listing, NormalCheck, Reading, Run, Scenario, Transfer, ValueRun
+from driver_fault_sweep.record import as_json
+from driver_fault_sweep.report import EXIT_FAILED, EXIT_NOT_TESTED, EXIT_PASSED, Report, exit_code, table
 from driver_fault_sweep.sweep import Outcome, Pair, Result, Status
+from driver_fault_sweep.trials import Trial
 
 TRANSFERS = (Transfer(1, 0x48, "write", 1, 1, 0), Transfer(2, 0x48, "read", 0, 2, 0))
-LISTING = Listing("1.2.3", "a board", tuple(Scenario(name, "a device", 2, False, 3) for name in ("one", "two")))
+LISTING = Listing("1.2.3", "a board", "zero", tuple(Scenario(name, "a device", 2, False, 3) for name in ("one", "two")))
 SWEPT = Result("one", Status.SWEPT, Run(transfers=TRANSFERS))
 ENTRY = {
     "scenario": "one",
@@ -36,7 +38,7 @@ def judged(number: int = 2, **others: Judgement) -> Judged:
 
 
 def report(*pairs: Judged) -> Report:
-    return Report(LISTING, (), (SWEPT,), exempt((EXEMPTION,), pairs), (EXEMPTION,))
+    return Report(LISTING, (), (Trial("zero", (SWEPT,), exempt((EXEMPTION,), pairs)),), (EXEMPTION,))
 
 
 class Load(unittest.TestCase):
@@ -146,9 +148,10 @@ class KnownProblems(unittest.TestCase):
     CHECK = NormalCheck("three", "a device", 1, (5_000_000,))
 
     def report(self, *pairs: Judged, read: int = 5_000_000, known: "tuple[Listed, ...]" = (EXEMPTION,)) -> Report:
-        value = ValuePair("three", 1, 5_000_000, Outcome.FINISHED, ValueRun(5_000_000, Reading(0, read)))
+        value = ValuePair("three", 1, 5_000_000, Outcome.FINISHED, ValueRun(Content(5_000_000), Reading(0, read)))
         listing = dataclasses.replace(LISTING, normal_checks=(self.CHECK,))
-        return Report(listing, (), (SWEPT,), pairs, (), (judge_value(self.CHECK, value),), known)
+        trial = Trial("zero", (SWEPT,), pairs, (judge_value(self.CHECK, value),))
+        return Report(listing, (), (trial,), known=known)
 
     def test_the_list_has_its_own_name(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -177,6 +180,20 @@ class KnownProblems(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(exit_code(found), expected)
 
+    # Covers: F02-9
+    def test_a_problem_of_one_build_is_the_same_problem(self) -> None:
+        fixed = judged(error_return=passed(""))
+        for name, pairs, expected in (
+            ("in both", (judged(), judged()), EXIT_PASSED),
+            ("only in the first", (judged(), fixed), EXIT_PASSED),
+            ("only in the second", (fixed, judged()), EXIT_PASSED),
+            ("in none", (fixed, fixed), EXIT_FAILED),
+            ("another one in the second", (judged(), judged(time=failed("too long"))), EXIT_FAILED),
+        ):
+            trials = tuple(Trial(build, (SWEPT,), (one,)) for build, one in zip(("zero", "pattern"), pairs))
+            with self.subTest(name):
+                self.assertEqual(exit_code(Report(LISTING, (), trials, known=(EXEMPTION,))), expected)
+
     def test_what_could_not_be_tested_counts_more_than_the_list(self) -> None:
         not_tested = Judged(Pair("one", 1, Outcome.NOT_FAILED, Run()), {})
         self.assertEqual(exit_code(self.report(judged(), not_tested)), EXIT_NOT_TESTED)
@@ -191,8 +208,8 @@ class KnownProblems(unittest.TestCase):
                 self.report(judged(), read=6_000_000, known=()),
                 [
                     "NEW problems, not in the list: 2",
-                    "one, k=2, error return: no error",
-                    "three, value 5: Without a fault, the driver gave 6, not 5",
+                    "one, k=2, error return, in zero: no error",
+                    "three, value 5, in zero: Without a fault, the driver gave 6, not 5",
                 ],
             ),
         ):

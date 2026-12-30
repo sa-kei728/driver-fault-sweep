@@ -6,6 +6,48 @@
       "transfer": "0x4c read 1 byte, first byte 0x10",
       "item": "remaining_value",
       "reason": "The driver stores the whole degrees before it reads the fraction, so an error leaves a mixture of two temperatures"
+    },
+    {
+      "scenario": "SC-9",
+      "number": 1,
+      "transfer": "0x6f read 1 byte, first byte 0x03",
+      "item": "error_return",
+      "reason": "The driver ignores an error of the read, and writes a byte made from a variable without a value. It shows when the variable is not 0"
+    },
+    {
+      "scenario": "SC-9",
+      "number": 1,
+      "transfer": "0x6f read 1 byte, first byte 0x03",
+      "item": "recovery",
+      "reason": "The driver ignores an error of the read, and writes a byte made from a variable without a value. It shows when the variable is not 0"
+    },
+    {
+      "scenario": "SC-9",
+      "number": 1,
+      "transfer": "0x6f read 1 byte, first byte 0x03",
+      "item": "remaining_value",
+      "reason": "The driver ignores an error of the read, and writes a byte made from a variable without a value. It shows when the variable is not 0"
+    },
+    {
+      "scenario": "SC-10",
+      "number": 1,
+      "transfer": "0x6f read 1 byte, first byte 0x03",
+      "item": "error_return",
+      "reason": "The driver ignores an error of the read, and writes a byte made from a variable without a value. It shows when the variable is 0"
+    },
+    {
+      "scenario": "SC-10",
+      "number": 1,
+      "transfer": "0x6f read 1 byte, first byte 0x03",
+      "item": "recovery",
+      "reason": "The driver ignores an error of the read, and writes a byte made from a variable without a value. It shows when the variable is 0"
+    },
+    {
+      "scenario": "SC-10",
+      "number": 1,
+      "transfer": "0x6f read 1 byte, first byte 0x03",
+      "item": "remaining_value",
+      "reason": "The driver ignores an error of the read, and writes a byte made from a variable without a value. It shows when the variable is 0"
     }
   ]
 }

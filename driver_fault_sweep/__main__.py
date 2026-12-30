@@ -1,4 +1,4 @@
-"""Tries a driver, shows what came out, and ends with 0, 1, or 2: python3 -m driver_fault_sweep PROGRAM
+"""Tries a driver, shows what came out, and ends with 0, 1, or 2: python3 -m driver_fault_sweep PROGRAM [PROGRAM ...]
 
 docs/interfaces/command.md describes the options, the exit codes, and the JSON file.
 """
@@ -10,6 +10,7 @@ import json
 import sys
 import traceback
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from driver_fault_sweep import devices
@@ -17,13 +18,21 @@ from driver_fault_sweep.failure_lists import Kind, ListError, check, exempt, loa
 from driver_fault_sweep.judgement import judge, judge_values
 from driver_fault_sweep.normal import try_values
 from driver_fault_sweep.program import Listing, NormalCheck, ProgramError, Scenario, listing
-from driver_fault_sweep.report import EXIT_NOT_TESTED, Report, as_json, exit_code, table
+from driver_fault_sweep.record import as_json
+from driver_fault_sweep.report import EXIT_NOT_TESTED, Report, exit_code, table
 from driver_fault_sweep.sweep import sweep
+from driver_fault_sweep.trials import Trial
 
 
 def arguments(given: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="driver_fault_sweep", description="Fails each transfer of a driver in turn.")
-    parser.add_argument("program", type=Path, help="the program that runs the driver on native_sim")
+    parser.add_argument(
+        "programs",
+        metavar="PROGRAM",
+        type=Path,
+        nargs="+",
+        help="the program that runs the driver on native_sim, once for each way to fill uninitialized variables",
+    )
     parser.add_argument("--scenario", metavar="NAME", help="try only this scenario or normal check")
     parser.add_argument("--fail", metavar="K", type=int, help="fail only this transfer of the scenario, counted from 1")
     parser.add_argument("--json", metavar="FILE", type=Path, help="write the results and all transfers to this file")
@@ -50,21 +59,36 @@ def chosen(listed: Listing, name: str | None, fail: int | None) -> tuple[tuple[S
     return scenarios, checks
 
 
+def same_driver(programs: Sequence[Path]) -> tuple[tuple[Listing, ...], tuple[devices.Device, ...]]:
+    """What the programs list, and their devices. Other differences than the filling would mix two drivers up."""
+    listings = tuple(map(listing, programs))
+    found = [devices.devices(program) for program in programs]
+    for one, there in zip(listings, found):
+        devices.check(there, one)
+    if len({one.uninitialized for one in listings}) < len(listings):
+        raise ProgramError("Two of the programs fill uninitialized variables in the same way")
+    alike = [(replace(one, uninitialized=""), there) for one, there in zip(listings, found)]
+    if any(one != alike[0] for one in alike):
+        raise ProgramError("The programs differ in more than how they fill uninitialized variables")
+    return listings, found[0]
+
+
 def try_driver(options: argparse.Namespace) -> int:
     # Without a folder in its name, the system would look for the program elsewhere.
-    program = options.program.resolve()
+    programs = [program.resolve() for program in options.programs]
     on_purpose = load(options.exemptions, Kind.EXEMPTIONS) if options.exemptions else ()
     known = load(options.known_problems, Kind.KNOWN_PROBLEMS) if options.known_problems else None
-    listed = listing(program)
-    found = devices.devices(program)
-    devices.check(found, listed)
-    scenarios, checks = chosen(listed, options.scenario, options.fail)
-    results = sweep(program, scenarios, options.fail)
-    check(options.exemptions, on_purpose, listed, results)
-    check(options.known_problems, known or (), listed, results)
-    judged = exempt(on_purpose, judge(scenarios, results))
-    values = judge_values(checks, try_values(program, checks))
-    report = Report(listed, found, results, judged, on_purpose, values, known)
+    listings, found = same_driver(programs)
+    scenarios, checks = chosen(listings[0], options.scenario, options.fail)
+    trials = []
+    for program, listed in zip(programs, listings):
+        results = sweep(program, scenarios, options.fail)
+        check(options.exemptions, on_purpose, listed, results)
+        check(options.known_problems, known or (), listed, results)
+        judged = exempt(on_purpose, judge(scenarios, results))
+        values = judge_values(checks, try_values(program, checks))
+        trials.append(Trial(listed.uninitialized, results, judged, values))
+    report = Report(listings[0], found, tuple(trials), on_purpose, known)
     print(table(report))
     if options.json:
         options.json.write_text(json.dumps(as_json(report), indent=2) + "\n", encoding="utf-8")

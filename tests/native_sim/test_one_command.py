@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from driver_fault_sweep.program import FILLS
 from driver_fault_sweep.report import EXIT_NOT_TESTED, EXIT_PASSED
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -18,8 +19,17 @@ WORKFLOW = ROOT / ".github/workflows/zephyr.yml"
 # These tests run on the computer of a developer and in the CI, so both have to come to these judgements.
 PASSED = {"error_return": "passed", "recovery": "passed", "time": "passed", "remaining_value": "passed"}
 TRANSFERS = {"SC-1": 1, "SC-2": 2, "SC-4": 2, "SC-5": 1, "SC-6": 2, "SC-7": 2, "SC-8": 2}
-JUDGED = {(scenario, number + 1): PASSED for scenario, count in TRANSFERS.items() for number in range(count)}
-JUDGED["SC-8", 2] = {**PASSED, "remaining_value": "failed"}
+TRANSFERS.update({"SC-9": 2, "SC-10": 2, "SC-11": 4, "SC-12": 4})
+JUDGED = {
+    (scenario, number + 1, build): PASSED
+    for scenario, count in TRANSFERS.items()
+    for number in range(count)
+    for build in FILLS
+}
+MIXTURE = {**PASSED, "remaining_value": "failed"}
+GARBAGE = {**dict.fromkeys(PASSED, "failed"), "time": "passed"}
+JUDGED.update({("SC-8", 2, "zero"): MIXTURE, ("SC-8", 2, "pattern"): MIXTURE})
+JUDGED.update({("SC-9", 1, "pattern"): GARBAGE, ("SC-10", 1, "zero"): GARBAGE})
 
 
 def sweep(*options: object, **variables: str) -> "subprocess.CompletedProcess[str]":
@@ -32,11 +42,14 @@ def sweep(*options: object, **variables: str) -> "subprocess.CompletedProcess[st
     return subprocess.run(list(map(str, given)), cwd=folder, env=settings, check=False, capture_output=True, text=True)
 
 
-def judged(written: Any) -> dict[tuple[str, int], dict[str, str]]:
+def judged(written: Any) -> dict[tuple[str, int, str], dict[str, str]]:
     return {
-        (scenario["name"], pair["number"]): {item: found["verdict"] for item, found in pair["judgements"].items()}
+        (scenario["name"], pair["number"], build["uninitialized"]): {
+            item: found["verdict"] for item, found in build["judgements"].items()
+        }
         for scenario in written["scenarios"]
         for pair in scenario["pairs"]
+        for build in pair["builds"]
     }
 
 
@@ -59,7 +72,9 @@ class OneCommand(unittest.TestCase):
             self.assertFalse(used.exists())
             self.assertEqual(judged(json.loads(results.read_text(encoding="utf-8"))), JUDGED)
         self.assertRegex(
-            done.stdout, "^adt7420@4a, p3t1755@48, p3t1755@49, sb-tsi@4c on native_sim/native/64, Zephyr 4.5.1\n"
+            done.stdout,
+            "^adt7420@4a, mcp7940n@6f, p3t1755@48, p3t1755@49, sb-tsi@4c on native_sim/native/64, Zephyr 4.5.1, "
+            "uninitialized variables: zero, pattern\n",
         )
 
     # Covers: F06-2
