@@ -21,11 +21,12 @@ It fulfils REQ-001 to REQ-005 in `docs/requirements.md`.
 | Part | Knows about the device |
 |---|---|
 | `app/src/i2c_fault.c`: records, chooses the transfer that fails, and fails it. Which transfer fails and how it fails are two functions, so that later versions can change one of them | No |
-| `app/src/p3t1755.c`: the scenarios, and the functions that set the temperature and read the configuration register | Yes |
+| `app/src/p3t1755.c`, `app/src/adt7420.c`: the scenarios and the normal check of each part, and the functions that set the temperature and read the configuration register | Yes |
+| `app/src/temperature.c`: what all temperature sensors have in common | Only that it is a temperature sensor |
 | `app/src/main.c`: the options and the report | No |
 | `driver_fault_sweep/program.py`: builds and runs the program, and reads the report | No |
 
-Another device needs its own file like `p3t1755.c`, and its devices and emulator in `app/CMakeLists.txt` and `app/prj.conf`.
+Another device needs its own file like `adt7420.c`, a line in `parts` in `main.c`, and its devices and emulator in `app/CMakeLists.txt` and `app/prj.conf`.
 
 ## Acceptance
 

@@ -1,0 +1,13 @@
+The driver keeps a temperature below 0, and returns an error although nothing failed.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -133,6 +133,9 @@
+ 	data->sample = (((uint16_t)raw_temp[0] << 8U) | (uint16_t)raw_temp[1]) >>
+ 		       P3T1755_TEMPERATURE_REG_SHIFT;
+ 
++	if (data->sample & P3T1755_TEMPERATURE_SIGN_BIT) {
++		return -EIO;
++	}
+ 	return 0;
+ }
+ 

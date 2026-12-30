@@ -1,0 +1,11 @@
+/*
+ * Zephyr has no devicetree for this device on native_sim. The address is the next one that the P3T1755 leaves free.
+ * The mode is not the default one, because its setting would be 0, the same as in a device that lost its power.
+ */
+&i2c0 {
+	adt7420: adt7420@4a {
+		compatible = "adi,adt7420";
+		reg = <0x4a>;
+		op-mode = "1sps";
+	};
+};

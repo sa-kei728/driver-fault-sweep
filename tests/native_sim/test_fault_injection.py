@@ -13,7 +13,7 @@ from pathlib import Path
 
 from programs import operated, program
 
-from driver_fault_sweep.program import ProgramError, Transfer, run
+from driver_fault_sweep.program import ProgramError, Transfer, run, run_value
 
 ONESHOT = 0x49
 CONFIGURATION = 0x01
@@ -57,7 +57,7 @@ class FaultInjection(unittest.TestCase):
 
     # Covers: F01-4
     def test_the_source_of_zephyr_stays_unchanged(self) -> None:
-        for scenario in ("SC-1", "SC-2", "SC-3", "SC-4"):
+        for scenario in ("SC-1", "SC-2", "SC-3", "SC-4", "SC-5", "SC-6", "SC-7"):
             run(self.program, scenario, fail=1)
         status = ["git", "-C", os.environ["ZEPHYR_BASE"], "status", "--porcelain"]
         self.assertEqual(subprocess.run(status, check=True, capture_output=True, text=True).stdout, "")
@@ -74,11 +74,13 @@ class FaultInjection(unittest.TestCase):
 
     def test_a_wrong_use_stops_with_a_message(self) -> None:
         with self.assertRaisesRegex(ProgramError, "ended with 2\nThere is no such scenario"):
-            run(self.program, "SC-9")
+            run(self.program, "SC-99")
         with self.assertRaisesRegex(ProgramError, "ended with 2\nTransfers count from 1"):
             run(self.program, "SC-2", fail=0)
         with self.assertRaisesRegex(ProgramError, "ended with 2\nWithout recording, no transfer can fail"):
             run(self.program, "SC-2", fail=1, detached=True)
+        with self.assertRaisesRegex(ProgramError, "ended with 2\nThe normal check has no such value"):
+            run_value(self.program, "NC-1", 6)
 
 
 if __name__ == "__main__":

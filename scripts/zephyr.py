@@ -1,4 +1,4 @@
-"""Prepares Zephyr, tries its P3T1755 driver with this tool on native_sim, and runs the tests of both.
+"""Prepares Zephyr, tries its drivers with this tool on native_sim, and runs the tests of both.
 
 Run it on Ubuntu 24.04, in any folder:
   python3 scripts/zephyr.py setup              # once, into a new folder

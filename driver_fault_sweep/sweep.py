@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from driver_fault_sweep.program import Ending, Run, Scenario, Unfinished, run
+from driver_fault_sweep.program import Ending, Run, Scenario, Unfinished, parse, run
 
 
 class Outcome(Enum):
@@ -21,6 +21,8 @@ class Outcome(Enum):
     CRASHED = "crashed"
     # The run never came to the transfer, so it says nothing about the driver.
     NOT_FAILED = "not failed"
+    # The emulator did not take the value of a normal check, which says nothing about the driver either.
+    NOT_SET = "not set"
 
 
 class Status(Enum):
@@ -61,7 +63,7 @@ def try_pair(program: Path, scenario: str, number: int) -> Pair:
     try:
         done = run(program, scenario, fail=number)
     except Unfinished as stop:
-        pair = Pair(scenario, number, OUTCOMES[stop.ending], stop.run, str(stop))
+        pair = Pair(scenario, number, OUTCOMES[stop.ending], parse(stop.output), str(stop))
     else:
         pair = Pair(scenario, number, Outcome.FINISHED, done)
     if any(transfer.number == number for transfer in pair.run.transfers):

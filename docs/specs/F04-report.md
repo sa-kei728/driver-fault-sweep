@@ -6,12 +6,13 @@
 
 Whoever writes a driver has to see at once which transfer it handles wrongly, and has to be able to try just that one again. A CI has to know whether the driver or the test has a problem. This feature shows the results of [the judgement](F03-judgement.md) for both.
 
-It fulfils REQ-026 to REQ-030 in `docs/requirements.md`.
+It fulfils REQ-026 to REQ-030, REQ-053, and REQ-054 in `docs/requirements.md`.
 
 ## Behavior
 
 [The interface of the command](../interfaces/command.md) describes the options, the table, the JSON file, and the exit codes. In addition:
 
+- The failed transfers and the normal checks share one table and one file, but are counted apart. Otherwise many passed normal checks would hide how few transfers failed, and the other way round.
 - The table comes before the JSON file is written, so a problem with the file does not hide the results.
 - What could not be tested counts more than what failed. Otherwise a CI would blame the driver for a problem of the test, or miss that a part was never tried.
 - When no pair was tried at all, the exit code is 2 and not 0, because nothing was shown to work.
@@ -28,4 +29,4 @@ It fulfils REQ-026 to REQ-030 in `docs/requirements.md`.
 
 ## Acceptance
 
-F04-1 to F04-5 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_command.py` and `tests/test_report.py`, and [the development environment](../development.md) says how to run them.
+F04-1 to F04-5, F04-8, and F04-9 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_command.py` and `tests/test_report.py`, and [the development environment](../development.md) says how to run them.

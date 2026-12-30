@@ -11,6 +11,7 @@ import signal
 import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ TIME_LIMIT = 5
 EXIT_USAGE = 2
 # The order of the events in one run. A program that ends early leaves out the last ones.
 ORDER = re.compile(r"(prepared (transfer )*(operated (retried )?(checked )?)?)?")
+VALUE_ORDER = re.compile(r"(value_set (value_read )?)?")
 
 
 class ProgramError(Exception):
@@ -74,12 +76,31 @@ class Scenario:
 
 
 @dataclass(frozen=True)
+class NormalCheck:
+    """Values that the driver reads without a fault, in millionths. What it gives may differ by one step."""
+
+    name: str
+    device: str
+    step_micro: int
+    values_micro: tuple[int, ...]
+
+
+def in_units(micro: int) -> str:
+    """A value for people, such as -10.5."""
+    return str(Decimal(micro) / 1_000_000)
+
+
+@dataclass(frozen=True)
 class Listing:
     """What a program was built for, and what it can run."""
 
     zephyr: str
     board: str
     scenarios: tuple[Scenario, ...]
+    normal_checks: tuple[NormalCheck, ...] = ()
+
+    def everything(self) -> tuple[Scenario | NormalCheck, ...]:
+        return (*self.scenarios, *self.normal_checks)
 
 
 @dataclass(frozen=True)
@@ -118,6 +139,22 @@ class Run:
     checked: Checked | None = None
 
 
+@dataclass(frozen=True)
+class Reading:
+    """What the driver returned and gave for one value of a normal check."""
+
+    result: int
+    value_micro: int
+
+
+@dataclass(frozen=True)
+class ValueRun:
+    """What the program reported about one value. Without set_micro, the emulator did not take the value."""
+
+    set_micro: int | None = None
+    read: Reading | None = None
+
+
 class Ending(Enum):
     """Why the program ended before the scenario did."""
 
@@ -126,12 +163,12 @@ class Ending(Enum):
 
 
 class Unfinished(ProgramError):
-    """The program ended before the scenario did. The run has what was over by then."""
+    """The program ended before the scenario did. The output has what was over by then."""
 
     def __init__(self, ending: Ending, reason: str, output: str) -> None:
         super().__init__(f"{reason}\n{output}".rstrip())
         self.ending = ending
-        self.run = parse(output)
+        self.output = output
 
 
 def checked(command: list[str], environment: Mapping[str, str] | None = None) -> str:
@@ -174,12 +211,24 @@ def events(output: str) -> list[dict[str, Any]]:
     return [json.loads(line[len(MARK) :]) for line in lines if line.startswith(EVENT)]
 
 
-def parse(output: str) -> Run:
-    """Reads a run that may have ended early."""
+def ordered(output: str, order: re.Pattern[str]) -> list[dict[str, Any]]:
     found = events(output)
     names = "".join(f"{event['event']} " for event in found)
-    if not ORDER.fullmatch(names):
+    if not order.fullmatch(names):
         raise ProgramError(f"The program reported its events in a wrong order, {names}:\n{output}")
+    return found
+
+
+def parse_value(output: str) -> ValueRun:
+    """Reads a run of one value that may have ended early."""
+    steps = {event["event"]: without_name(event) for event in ordered(output, VALUE_ORDER)}
+    was_set, read = steps.get("value_set"), steps.get("value_read")
+    return ValueRun(was_set["value_micro"] if was_set else None, Reading(**read) if read else None)
+
+
+def parse(output: str) -> Run:
+    """Reads a run that may have ended early."""
+    found = ordered(output, ORDER)
     # Only a transfer can be there more than once.
     steps = {event["event"]: event for event in found}
     before, operated, retried, checked = (steps.get(name) for name in ("prepared", "operated", "retried", "checked"))
@@ -198,15 +247,18 @@ def crash(code: int) -> str:
 
 
 def listing(program: Path) -> Listing:
-    built, *scenarios = map(without_name, events(checked([str(program), "--list"])))
-    return Listing(**built, scenarios=tuple(Scenario(**scenario) for scenario in scenarios))
+    built, *listed = events(checked([str(program), "--list"]))
+    scenarios = [without_name(event) for event in listed if event["event"] == "scenario"]
+    checks = [without_name(event) for event in listed if event["event"] == "normal_check"]
+    return Listing(
+        **without_name(built),
+        scenarios=tuple(Scenario(**scenario) for scenario in scenarios),
+        normal_checks=tuple(NormalCheck(**{**check, "values_micro": tuple(check["values_micro"])}) for check in checks),
+    )
 
 
-def run(program: Path, scenario: str, fail: int | None = None, *, detached: bool = False) -> Run:
-    """Runs one scenario. It fails the transfer with this number, or none. Detached, it does not record either."""
-    options = [f"--scenario={scenario}"]
-    options += [] if fail is None else [f"--fail={fail}"]
-    options += ["--detached"] if detached else []
+def launch(program: Path, options: list[str]) -> str:
+    """Runs the program to its end, and returns its output."""
     command = [str(program), *options]
     both = subprocess.STDOUT
     # A driver that crashes may write anything.
@@ -224,7 +276,25 @@ def run(program: Path, scenario: str, fail: int | None = None, *, detached: bool
         raise ProgramError(f"{' '.join(command)}\nended with {EXIT_USAGE}\n{output}")
     if process.returncode:
         raise Unfinished(Ending.CRASHED, crash(process.returncode), output)
+    return output
+
+
+def run(program: Path, scenario: str, fail: int | None = None, *, detached: bool = False) -> Run:
+    """Runs one scenario. It fails the transfer with this number, or none. Detached, it does not record either."""
+    options = [f"--scenario={scenario}"]
+    options += [] if fail is None else [f"--fail={fail}"]
+    options += ["--detached"] if detached else []
+    output = launch(program, options)
     done = parse(output)
     if done.checked is None:
+        raise ProgramError(f"The program did not report a whole run:\n{output}")
+    return done
+
+
+def run_value(program: Path, check: str, number: int) -> ValueRun:
+    """Reads one value of a normal check, counted from 1."""
+    output = launch(program, [f"--scenario={check}", f"--value={number}"])
+    done = parse_value(output)
+    if done.read is None:
         raise ProgramError(f"The program did not report a whole run:\n{output}")
     return done

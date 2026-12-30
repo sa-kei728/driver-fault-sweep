@@ -1,4 +1,4 @@
-/* Runs one scenario, and writes what happened. docs/interfaces/program.md describes the options and the output. */
+/* Runs one scenario or one normal check, and writes what happened. docs/interfaces/program.md describes the options and the output. */
 
 #include <stdint.h>
 #include <string.h>
@@ -6,6 +6,7 @@
 #include <zephyr/arch/posix/posix_trace.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/sys/util.h>
 #include <zephyr/version.h>
 
 #include "cmdline.h"
@@ -18,8 +19,11 @@
 /* What native_sim stores for a number that was not given. */
 #define NOT_GIVEN  INT32_MAX
 
+static const struct part *const parts[] = {&p3t1755_part, &adt7420_part};
+
 static char *scenario_name;
 static int fail_number;
+static int value_number;
 static bool detached;
 static bool list;
 
@@ -32,12 +36,17 @@ static void add_options(void)
 		 .name = "name",
 		 .type = 's',
 		 .dest = &scenario_name,
-		 .descript = "The scenario to run"},
+		 .descript = "The scenario or the normal check to run"},
 		{.option = "fail",
 		 .name = "number",
 		 .type = 'i',
 		 .dest = &fail_number,
 		 .descript = "Fail this transfer of the operation, counted from 1"},
+		{.option = "value",
+		 .name = "number",
+		 .type = 'i',
+		 .dest = &value_number,
+		 .descript = "Read this value of the normal check, counted from 1"},
 		{.is_switch = true,
 		 .option = "detached",
 		 .type = 'b',
@@ -47,7 +56,7 @@ static void add_options(void)
 		 .option = "list",
 		 .type = 'b',
 		 .dest = &list,
-		 .descript = "List the scenarios, and run none"},
+		 .descript = "List the scenarios and the normal checks, and run none"},
 		ARG_TABLE_ENDMARKER,
 	};
 
@@ -62,24 +71,58 @@ static void stop_for_usage(const char *problem)
 	nsi_exit(EXIT_USAGE);
 }
 
-static void list_scenarios(void)
+static void list_scenario(const struct scenario *scenario)
+{
+	printk("@ {\"event\":\"scenario\",\"name\":\"%s\",\"device\":\"%s\",\"expected_micro\":%lld,"
+	       "\"restores_state\":%s,\"checked_micro\":%lld}\n",
+	       scenario->name, scenario->emul->dev->name, scenario->expected_micro,
+	       scenario->restores_state ? "true" : "false", scenario->checked_micro);
+}
+
+static void list_check(const struct normal_check *check)
+{
+	printk("@ {\"event\":\"normal_check\",\"name\":\"%s\",\"device\":\"%s\",\"step_micro\":%lld,"
+	       "\"values_micro\":[",
+	       check->name, check->emul->dev->name, check->step_micro);
+	for (size_t i = 0; i < check->value_count; i++) {
+		printk("%s%lld", i == 0 ? "" : ",", check->values_micro[i]);
+	}
+	printk("]}\n");
+}
+
+static void list_parts(void)
 {
 	printk("@ {\"event\":\"built\",\"zephyr\":\"%s\",\"board\":\"%s\"}\n", KERNEL_VERSION_STRING,
 	       CONFIG_BOARD_TARGET);
-	for (size_t i = 0; i < scenario_count; i++) {
-		printk("@ {\"event\":\"scenario\",\"name\":\"%s\",\"device\":\"%s\",\"expected_micro\":%lld,"
-		       "\"restores_state\":%s,\"checked_micro\":%lld}\n",
-		       scenarios[i].name, scenarios[i].emul->dev->name, scenarios[i].expected_micro,
-		       scenarios[i].restores_state ? "true" : "false",
-		       scenarios[i].checked_micro);
+	for (size_t i = 0; i < ARRAY_SIZE(parts); i++) {
+		for (size_t j = 0; j < parts[i]->scenario_count; j++) {
+			list_scenario(&parts[i]->scenarios[j]);
+		}
+		for (size_t j = 0; j < parts[i]->check_count; j++) {
+			list_check(&parts[i]->checks[j]);
+		}
 	}
 }
 
 static const struct scenario *find_scenario(void)
 {
-	for (size_t i = 0; i < scenario_count; i++) {
-		if (strcmp(scenarios[i].name, scenario_name) == 0) {
-			return &scenarios[i];
+	for (size_t i = 0; i < ARRAY_SIZE(parts); i++) {
+		for (size_t j = 0; j < parts[i]->scenario_count; j++) {
+			if (strcmp(parts[i]->scenarios[j].name, scenario_name) == 0) {
+				return &parts[i]->scenarios[j];
+			}
+		}
+	}
+	return NULL;
+}
+
+static const struct normal_check *find_check(void)
+{
+	for (size_t i = 0; i < ARRAY_SIZE(parts); i++) {
+		for (size_t j = 0; j < parts[i]->check_count; j++) {
+			if (strcmp(parts[i]->checks[j].name, scenario_name) == 0) {
+				return &parts[i]->checks[j];
+			}
 		}
 	}
 	return NULL;
@@ -118,23 +161,14 @@ static void go_on(const struct scenario *scenario, int operated)
 	printk("@ {\"event\":\"checked\",\"result\":%d,\"value_micro\":%lld}\n", result, current_value(scenario));
 }
 
-int main(void)
+static void run_scenario(const struct scenario *scenario)
 {
-	const struct scenario *scenario;
 	int64_t started;
 	int64_t duration;
 	int result;
 
-	if (list) {
-		list_scenarios();
-		nsi_exit(0);
-	}
-	if (scenario_name == NULL) {
-		stop_for_usage("--scenario is missing");
-	}
-	scenario = find_scenario();
-	if (scenario == NULL) {
-		stop_for_usage("There is no such scenario");
+	if (value_number != NOT_GIVEN) {
+		stop_for_usage("Only a normal check has values to choose from");
 	}
 	if (fail_number < 1) {
 		stop_for_usage("Transfers count from 1");
@@ -161,5 +195,51 @@ int main(void)
 	printk("@ {\"event\":\"operated\",\"result\":%d,\"duration_ms\":%lld,\"value_micro\":%lld,\"state\":%u}\n",
 	       result, duration, current_value(scenario), scenario->state(scenario->emul));
 	go_on(scenario, result);
+}
+
+static void run_check(const struct normal_check *check)
+{
+	int64_t micro;
+	int result;
+
+	if (detached || fail_number != NOT_GIVEN) {
+		stop_for_usage("A normal check neither records nor fails transfers");
+	}
+	if (value_number < 1 || value_number > check->value_count) {
+		stop_for_usage("The normal check has no such value");
+	}
+
+	micro = check->values_micro[value_number - 1];
+	result = check->set(check->emul, micro);
+	if (result != 0) {
+		posix_print_error_and_exit("The emulator does not take the value: %d\n", result);
+	}
+	/* Before the driver runs, so that a driver that hangs or crashes differs from an emulator that refuses. */
+	printk("@ {\"event\":\"value_set\",\"value_micro\":%lld}\n", micro);
+	result = check->read(check->emul, &micro);
+	printk("@ {\"event\":\"value_read\",\"result\":%d,\"value_micro\":%lld}\n", result, micro);
+}
+
+int main(void)
+{
+	const struct scenario *scenario;
+	const struct normal_check *check;
+
+	if (list) {
+		list_parts();
+		nsi_exit(0);
+	}
+	if (scenario_name == NULL) {
+		stop_for_usage("--scenario is missing");
+	}
+	scenario = find_scenario();
+	check = find_check();
+	if (scenario != NULL) {
+		run_scenario(scenario);
+	} else if (check != NULL) {
+		run_check(check);
+	} else {
+		stop_for_usage("There is no such scenario");
+	}
 	nsi_exit(0);
 }

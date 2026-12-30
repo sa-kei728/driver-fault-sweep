@@ -16,7 +16,8 @@ COMMAND = "python3 scripts/zephyr.py sweep"
 WORKFLOW = ROOT / ".github/workflows/zephyr.yml"
 # These tests run on the computer of a developer and in the CI, so both have to come to these judgements.
 PASSED = {"error_return": "passed", "recovery": "passed", "time": "passed"}
-JUDGED = {("SC-1", 1): PASSED, ("SC-2", 1): PASSED, ("SC-2", 2): PASSED, ("SC-4", 1): PASSED, ("SC-4", 2): PASSED}
+TRANSFERS = {"SC-1": 1, "SC-2": 2, "SC-4": 2, "SC-5": 1, "SC-6": 2, "SC-7": 2}
+JUDGED = {(scenario, number + 1): PASSED for scenario, count in TRANSFERS.items() for number in range(count)}
 
 
 def sweep(*options: object, **variables: str) -> "subprocess.CompletedProcess[str]":
@@ -49,7 +50,7 @@ class OneCommand(unittest.TestCase):
             self.assertEqual(done.returncode, EXIT_PASSED, done.stderr)
             self.assertFalse(used.exists())
             self.assertEqual(judged(json.loads(results.read_text(encoding="utf-8"))), JUDGED)
-        self.assertRegex(done.stdout, "^p3t1755@48, p3t1755@49 on native_sim/native/64, Zephyr 4.5.1\n")
+        self.assertRegex(done.stdout, "^adt7420@4a, p3t1755@48, p3t1755@49 on native_sim/native/64, Zephyr 4.5.1\n")
 
     # Covers: F06-2
     def test_the_ci_uses_the_same_command(self) -> None:

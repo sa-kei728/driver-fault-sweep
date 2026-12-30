@@ -4,6 +4,8 @@ These tests build programs for native_sim, so they need Ubuntu and Zephyr:
   python3 scripts/zephyr.py tool-tests
 """
 
+from __future__ import annotations
+
 import errno
 import functools
 import time
@@ -12,7 +14,8 @@ from pathlib import Path
 
 from programs import PATCHES, UNMODIFIED, operated, program
 
-from driver_fault_sweep.judgement import Item, Judged, Verdict, judge
+from driver_fault_sweep.judgement import Item, Judged, Judgement, Verdict, judge, judge_values
+from driver_fault_sweep.normal import try_values
 from driver_fault_sweep.program import TIME_LIMIT, listing
 from driver_fault_sweep.sweep import sweep
 
@@ -23,6 +26,9 @@ READS: tuple[Name, ...] = (("SC-1", 1), ("SC-2", 2))
 START: Name = ("SC-2", 1)
 # The pairs in which the resume fails: the read of the configuration, and its write.
 RESUMES: tuple[Name, ...] = (("SC-4", 1), ("SC-4", 2))
+# The normal check of the P3T1755, and its values below 0 in millionths.
+NORMAL = "NC-1"
+BELOW_ZERO = {-128_000_000, -10_500_000}
 
 
 @functools.cache
@@ -45,6 +51,23 @@ def reason(broken_driver: str, name: Name, item: Item) -> str:
     return judged(broken_driver)[name].judgements[item].reason
 
 
+@functools.cache
+def values(broken_driver: str = UNMODIFIED) -> dict[tuple[str, int], Judgement | None]:
+    """The judgement of each value of each normal check."""
+    checks = listing(program(broken_driver)).normal_checks
+    pairs = judge_values(checks, try_values(program(broken_driver), checks))
+    return {(value.pair.check, value.pair.value_micro): value.judgement for value in pairs}
+
+
+def value_failures(broken_driver: str) -> dict[tuple[str, int], str]:
+    """The reasons of the values that failed."""
+    return {
+        name: judgement.reason
+        for name, judgement in values(broken_driver).items()
+        if judgement and judgement.verdict is Verdict.FAILED
+    }
+
+
 def running(program: Path) -> list[str]:
     """The processes of the program. One may end while this looks at it."""
     found = []
@@ -60,12 +83,18 @@ def running(program: Path) -> list[str]:
 class UnmodifiedDriver(unittest.TestCase):
     # Covers: F07-2
     def test_passes_everything(self) -> None:
-        self.assertEqual(len(judged()), 5)
+        self.assertEqual(len(judged()), 10)
         for name, pair in judged().items():
             with self.subTest(pair=name):
                 self.assertEqual(
                     {item: found.verdict for item, found in pair.judgements.items()}, dict.fromkeys(ALL, Verdict.PASSED)
                 )
+
+    def test_reads_each_value_without_a_fault(self) -> None:
+        self.assertEqual(len(values()), 10)
+        for name, judgement in values().items():
+            with self.subTest(value=name):
+                self.assertIs(judgement and judgement.verdict, Verdict.PASSED)
 
     # Covers: F07-3
     def test_returns_the_same_as_in_the_handwritten_tests(self) -> None:
@@ -132,6 +161,21 @@ class BrokenDriver(unittest.TestCase):
                 self.assertIs(judged("retries")[name].value_is_right, True)
                 self.assertIs(judged("ignores_read_error")[name].value_is_right, False)
                 self.assertIsNone(judged()[name].value_is_right)
+
+    # Covers: F03-21
+    def test_that_returns_an_error_without_a_fault_fails_the_normal_check(self) -> None:
+        found = value_failures("refuses_negative")
+        self.assertEqual(set(found), {(NORMAL, value) for value in BELOW_ZERO})
+        for reason in found.values():
+            self.assertIn("returned -5", reason)
+        self.assertEqual(failures("refuses_negative"), {})
+
+    # Covers: F03-22
+    def test_that_gives_another_value_without_a_fault_fails_the_normal_check(self) -> None:
+        found = value_failures("drops_sign")
+        self.assertEqual(set(found), {(NORMAL, value) for value in BELOW_ZERO})
+        self.assertIn("gave 10.5, not -10.5", found[NORMAL, -10_500_000])
+        self.assertEqual(failures("drops_sign"), {})
 
     # Covers: F07-1
     def test_there_is_one_for_each_item_alone(self) -> None:

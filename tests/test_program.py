@@ -18,7 +18,9 @@ from driver_fault_sweep.program import (
     Snapshot,
     Transfer,
     Unfinished,
+    in_units,
     parse,
+    parse_value,
 )
 
 PREPARED = '@ {"event":"prepared","value_micro":20000000,"state":1}\n'
@@ -50,11 +52,22 @@ class Parse(unittest.TestCase):
             with self.subTest(output=output), self.assertRaises(ProgramError):
                 parse(output)
 
+    def test_does_not_mix_a_scenario_and_a_value(self) -> None:
+        value_set = '@ {"event":"value_set","value_micro":7}\n'
+        with self.assertRaises(ProgramError):
+            parse(value_set)
+        with self.assertRaises(ProgramError):
+            parse_value(value_set + OPERATED)
+
+    def test_shows_millionths_as_people_write_them(self) -> None:
+        shown = [in_units(micro) for micro in (-128_000_000, -10_500_000, 0, 127_937_500, 1)]
+        self.assertEqual(shown, ["-128", "-10.5", "0", "127.9375", "0.000001"])
+
 
 class Stopped(unittest.TestCase):
     def test_keeps_the_transfers_that_were_over(self) -> None:
         stop = Unfinished(Ending.KILLED, "too slow", PREPARED + TRANSFER + TRANSFER[:30])
-        self.assertEqual(stop.run.transfers, (Transfer(1, 73, "read", None, 2, -5),))
+        self.assertEqual(parse(stop.output).transfers, (Transfer(1, 73, "read", None, 2, -5),))
         self.assertTrue(str(stop).startswith("too slow\n"))
 
 

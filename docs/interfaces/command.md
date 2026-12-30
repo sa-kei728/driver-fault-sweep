@@ -6,7 +6,7 @@
 python3 scripts/zephyr.py sweep [--workspace FOLDER] [--output FOLDER] [OPTIONS]
 ```
 
-It builds the program with the driver of Zephyr as it is, fails each transfer of the driver in turn, shows a table, and ends with an exit code that a CI can use. Prepare Zephyr once before, as [the development environment](../development.md) says. The command works from any folder.
+It builds the program with the drivers of Zephyr as they are, fails each transfer of the drivers in turn, reads some values without a fault, shows a table, and ends with an exit code that a CI can use. Prepare Zephyr once before, as [the development environment](../development.md) says. The command works from any folder.
 
 To try a program that is already built, such as one with a changed driver, run this in the folder of this repository:
 
@@ -23,8 +23,8 @@ Both show the same table and end with the same exit codes. `PROGRAM` is describe
 | `PROGRAM` | path | none, must be given | The program that runs the driver on `native_sim`. Not for `sweep` |
 | `--workspace` | path | `driver-fault-sweep-zephyr` in the home folder | The folder of Zephyr. Only for `sweep` |
 | `--output` | path | `build` in the repository | The folder for the build. Only for `sweep` |
-| `--scenario` | text | all scenarios | Tries only this scenario |
-| `--fail` | whole number, 1 or more | each transfer in turn | Fails only this transfer. Needs `--scenario` |
+| `--scenario` | text | all scenarios and normal checks | Tries only this scenario, or only this [normal check](../specs/F03-judgement.md#normal-checks) with all its values |
+| `--fail` | whole number, 1 or more | each transfer in turn | Fails only this transfer. Needs `--scenario`, and not with a normal check |
 | `--json` | path | no file | Writes the results and the records of all runs to this file, and replaces it if it exists |
 | `--exemptions` | path | no exemptions | Reads [the failures that are on purpose](#exemptions) from this file |
 
@@ -36,19 +36,21 @@ With `--scenario` and `--fail`, the run without a fault is still done first, bec
 |---|---|
 | 0 | All pairs passed, apart from exempt failures |
 | 1 | At least one pair failed without an exemption, and everything could be tested |
-| 2 | Something could not be tested: a scenario was not ready, a transfer never came, there was no pair at all, the options were wrong, an exemption was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
+| 2 | Something could not be tested: a scenario was not ready, the device of a normal check did not take the value, a transfer never came, there was no pair at all, the options were wrong, an exemption was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
 
 ## Table
 
-The first line names the devices that were tried, the board, and the version of Zephyr. A short table with all I2C devices follows. Then each pair has one line, and the last line counts them. The columns are for people and can change. Programs read the JSON file.
+The first line names the devices that were tried, the board, and the version of Zephyr. A short table with all I2C devices follows. Then each pair has one line. A pair is a scenario with a failed transfer, or a normal check with a value. After them come a short table that counts the pairs of each part, and two lines that count all of them: one for the failed transfers, and one for the normal checks. The columns are for people and can change. Programs read the JSON file.
 
-- The first table has the enabled devices on the emulated I2C buses, from the devicetree of the build, with their addresses and scenarios. `not supported` is a device without a scenario. It was not tried, and does not change the exit code.
+- The first table has the enabled devices on the emulated I2C buses, from the devicetree of the build, with their addresses, scenarios, and normal checks. `not supported` is a device without any of them. It was not tried, and does not change the exit code.
 - `k` is the place of the failed transfer in the operation, counted from 1.
-- `Returned` is what the operation returned, and `-` when it did not come back.
-- `Error return`, `Recovery`, and `Time` are the three items of [the judgement](../specs/F03-judgement.md). What failed is in capitals, and `Reason` says why. `exempt` is a failure that is on purpose.
+- `Returned` is what the operation or the reading returned, and `-` when it did not come back.
+- `Error return`, `Recovery`, and `Time` are the three items of [the judgement](../specs/F03-judgement.md). `Normal` is the judgement of a normal check. An item that does not belong to the pair is `-`. What failed is in capitals, and `Reason` says why. `exempt` is a failure that is on purpose.
+- A normal check has `none` and its value under `Failed transfer`, such as `none, value -10.5`.
 - A scenario without transfers has one line with `nothing to fail`. It is no pair, and does not count as passed.
-- A scenario that is wrong without a fault has one line with `NOT READY`. A pair whose transfer never came has `TEST ERROR`. Neither says anything about the driver.
-- After the last line come the exemptions with their reasons, and how many there are. Those that were not needed, because nothing failed there, are apart. Exemptions of pairs that were not tried are left out.
+- A scenario that is wrong without a fault has one line with `NOT READY`. So does a value of a normal check that the device did not take. A pair whose transfer never came has `TEST ERROR`. None of these says anything about the driver.
+- The table of the parts has one line for each kind of part, also when it has several addresses. `4 of 5 passed` is 4 of the 5 pairs that were tried.
+- After the counts come the exemptions with their reasons, and how many there are. Those that were not needed, because nothing failed there, are apart. Exemptions of pairs that were not tried are left out.
 
 ## Exemptions
 
@@ -93,6 +95,7 @@ One object in UTF-8. A field without a value is `null`.
 | `board` | text | The board that the program was built for |
 | `devices` | array of objects | All enabled devices on the emulated I2C buses, tried or not |
 | `scenarios` | array of objects | The scenarios that were tried |
+| `normal_checks` | array of objects | The normal checks that were tried |
 | `exemptions` | array of objects | The exemptions of the pairs that were tried, with the fields of [the list](#exemptions) and `used`: true when there was a failure to exempt |
 
 Each device:
@@ -101,7 +104,8 @@ Each device:
 |---|---|---|
 | `name` | text | The name in the devicetree, such as `p3t1755@48` |
 | `address` | whole number | The address on the bus |
-| `scenarios` | array of texts | The names of all its scenarios, tried or not. Empty when the device is not supported |
+| `scenarios` | array of texts | The names of all its scenarios, tried or not. Empty when it has none |
+| `normal_checks` | array of texts | The names of all its normal checks, tried or not. Empty when it has none |
 
 Each scenario:
 
@@ -126,4 +130,25 @@ Each pair:
 | `reason` | text | How the program ended, with its output. Empty when it finished |
 | `run` | run | What happened, as far as it came |
 
-A run has `before`, `transfers`, `operated`, `retried`, and `checked`. Their fields are those of [the program](program.md), with two differences: `operated.after` holds the `value_micro` and the `state` after the operation, and a transfer without a `first_byte` has `null` there.
+Each normal check:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | text | The name for `--scenario` |
+| `device` | text | The device in the devicetree |
+| `step_micro` | whole number, millionths of a degree Celsius | The smallest step of the device |
+| `pairs` | array of objects | One for each value |
+
+Each pair of a normal check:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `number` | whole number from 1 | The place of the value in the normal check |
+| `value_micro` | whole number, millionths of a degree Celsius | The value that the device was to have |
+| `verdict` | `passed`, `failed`, or `not ready` | `not ready`: the device did not take the value |
+| `judgement` | object or `null` | The `verdict` (`passed` or `failed`) and its `reason`. `null` when it is not ready |
+| `outcome` | `finished`, `killed`, `crashed`, or `not set` | How the run ended. `not set`: it ended before the device had the value |
+| `reason` | text | How the program ended, with its output. Empty when it finished |
+| `run` | object | `set_micro` is the value that the device was given. `read` has the `result` and the `value_micro` of the driver. Each is `null` when the run did not come to it |
+
+The run of a scenario has `before`, `transfers`, `operated`, `retried`, and `checked`. Their fields are those of [the program](program.md), with two differences: `operated.after` holds the `value_micro` and the `state` after the operation, and a transfer without a `first_byte` has `null` there.

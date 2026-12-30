@@ -16,7 +16,7 @@ from driver_fault_sweep.program import run
 from driver_fault_sweep.report import EXIT_FAILED, EXIT_NOT_TESTED, EXIT_PASSED
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-# Its resume hides the error of the second transfer, so one of the 5 pairs fails.
+# Its resume hides the error of the second transfer, so one of the 10 pairs fails.
 BROKEN = "ignores_resume_error"
 # It reads the temperature once more, so the error return of these two pairs fails.
 RETRIES = "retries"
@@ -56,7 +56,7 @@ class Command(unittest.TestCase):
         done = command(program(BROKEN))
         self.assertEqual((done.returncode, done.stderr), (EXIT_FAILED, ""))
         [line] = [line for line in done.stdout.splitlines() if "FAILED" in line]
-        shown = ["SC-4", "2", "0x49 write 1 byte, first byte 0x01", "0", "FAILED", "FAILED", "passed"]
+        shown = ["SC-4", "2", "0x49 write 1 byte, first byte 0x01", "0", "FAILED", "FAILED", "passed", "-"]
         reason = "The operation returned 0, which is no error, and the value is right. The operation left the state 0"
         self.assertRegex(line, "^" + "  +".join([*shown, reason]))
 
@@ -65,7 +65,7 @@ class Command(unittest.TestCase):
         done = command(program(BROKEN), "--json", self.file)
         rows = {tuple(line.split()[:2]): line for line in done.stdout.splitlines() if line.startswith("SC-")}
         pairs = [(scenario["name"], pair) for scenario in self.written()["scenarios"] for pair in scenario["pairs"]]
-        self.assertEqual(len(pairs), 5)
+        self.assertEqual(len(pairs), 10)
         for scenario, pair in pairs:
             with self.subTest(scenario=scenario, number=pair["number"]):
                 row = rows[scenario, str(pair["number"])]
@@ -80,20 +80,48 @@ class Command(unittest.TestCase):
         done = command(program(), "--json", self.file)
         self.assertEqual((done.returncode, done.stderr), (EXIT_PASSED, ""))
         title = done.stdout.splitlines()[0]
-        self.assertEqual(title, "p3t1755@48, p3t1755@49 on native_sim/native/64, Zephyr 4.5.1")
+        self.assertEqual(title, "adt7420@4a, p3t1755@48, p3t1755@49 on native_sim/native/64, Zephyr 4.5.1")
         written = self.written()
         self.assertEqual((written["zephyr"], written["board"]), ("4.5.1", "native_sim/native/64"))
         devices = {scenario["device"] for scenario in written["scenarios"]}
-        self.assertEqual(devices, {"p3t1755@48", "p3t1755@49"})
+        self.assertEqual(devices, {"adt7420@4a", "p3t1755@48", "p3t1755@49"})
+
+    # Covers: F04-8, F04-9
+    def test_both_kinds_of_pairs_are_in_one_table_and_counted_apart(self) -> None:
+        shown = command(program()).stdout
+        [rows] = [part.splitlines()[1:] for part in shown.split("\n\n") if part.startswith("Scenario ")]
+        for names, verdicts in (
+            (("SC-1", "SC-2", "SC-4"), "passed  +passed  +passed  +-"),
+            (("NC-1",), "0  +-  +-  +-  +passed"),
+        ):
+            found = [row for row in rows if row.split()[0] in names]
+            with self.subTest(names):
+                self.assertEqual(len(found), 5)
+                for row in found:
+                    self.assertRegex(row, f"{verdicts}$")
+        self.assertRegex(shown, r"\np3t1755  +5 of 5 passed  +5 of 5 passed\n")
+
+    def test_a_normal_check_can_be_tried_alone(self) -> None:
+        done = command(program("drops_sign"), "--scenario=NC-1", "--json", self.file)
+        self.assertEqual((done.returncode, done.stderr), (EXIT_FAILED, ""))
+        self.assertEqual(done.stdout.splitlines()[0].split(" on ")[0], "p3t1755@48")
+        self.assertIn("Pairs with a failed transfer: 0,", done.stdout)
+        self.assertIn("Pairs of normal checks: 5, of which 3 passed, 2 failed, 0 not ready", done.stdout)
+        [check] = self.written()["normal_checks"]
+        self.assertEqual((check["name"], self.written()["scenarios"]), ("NC-1", []))
+        self.assertEqual(
+            [pair["verdict"] for pair in check["pairs"]], ["failed", "failed", "passed", "passed", "passed"]
+        )
 
     # Covers: F05-1
     def test_the_devices_of_the_devicetree_are_listed(self) -> None:
         lines = command(program(), "--json", self.file).stdout.splitlines()
-        self.assertRegex(lines[3], "^p3t1755@48 +0x48 +SC-1, SC-3$")
-        self.assertRegex(lines[4], "^p3t1755@49 +0x49 +SC-2, SC-4$")
-        self.assertEqual(lines[5], "")
+        self.assertRegex(lines[3], "^p3t1755@48 +0x48 +SC-1, SC-3 +NC-1$")
+        self.assertRegex(lines[4], "^p3t1755@49 +0x49 +SC-2, SC-4 +-$")
+        self.assertRegex(lines[5], "^adt7420@4a +0x4a +SC-5, SC-6, SC-7 +NC-2$")
+        self.assertEqual(lines[6], "")
         listed = [(device["name"], device["address"]) for device in self.written()["devices"]]
-        self.assertEqual(listed, [("p3t1755@48", 0x48), ("p3t1755@49", 0x49)])
+        self.assertEqual(listed, [("p3t1755@48", 0x48), ("p3t1755@49", 0x49), ("adt7420@4a", 0x4A)])
 
     # Covers: F05-2
     def test_a_device_without_a_scenario_is_not_supported_and_changes_nothing_else(self) -> None:
@@ -101,7 +129,7 @@ class Command(unittest.TestCase):
         alone = self.written()["scenarios"]
         done = command(program(MORE_DEVICES), "--json", self.file)
         self.assertEqual((done.returncode, done.stderr), (EXIT_PASSED, ""))
-        self.assertRegex(done.stdout, r"\nbmi160@68 +0x68 +not supported\n")
+        self.assertRegex(done.stdout, r"\nbmi160@68 +0x68 +not supported +-\n")
         self.assertEqual(self.written()["scenarios"], alone)
 
     # Covers: F05-3
@@ -131,7 +159,8 @@ class Command(unittest.TestCase):
             ("a transfer that never comes", ["--scenario=SC-2", "--fail=3"], "TEST ERROR"),
             ("a transfer of a scenario without any", ["--scenario=SC-3", "--fail=1"], "TEST ERROR"),
             ("only a scenario without transfers", ["--scenario=SC-3"], "nothing to fail"),
-            ("no such scenario", ["--scenario=SC-9"], "There is no scenario SC-9"),
+            ("no such scenario", ["--scenario=SC-99"], "There is no scenario SC-99"),
+            ("a transfer of a normal check", ["--scenario=NC-1", "--fail=1"], "NC-1 is a normal check"),
             ("a transfer before the first", ["--scenario=SC-2", "--fail=0"], "Transfers count from 1"),
             ("a transfer of no scenario", ["--fail=1"], "--fail needs --scenario"),
         ):
@@ -152,7 +181,7 @@ class Command(unittest.TestCase):
     def test_the_table_is_there_when_the_file_cannot_be_written(self) -> None:
         done = command(program(), "--json", self.file / "in a folder that is missing")
         self.assertEqual(done.returncode, EXIT_NOT_TESTED)
-        self.assertIn("Pairs: 5, of which 5 passed", done.stdout)
+        self.assertIn("Pairs with a failed transfer: 10, of which 10 passed", done.stdout)
         self.assertIn(self.file.name, done.stderr)
 
     # Covers: F03-9

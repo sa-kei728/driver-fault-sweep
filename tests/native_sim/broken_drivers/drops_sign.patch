@@ -1,0 +1,12 @@
+The driver loses the sign of a temperature below 0.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -145,7 +145,7 @@
+ 		/* Convert 12-bit 2s complement to signed negative
+ 		 * value.
+ 		 */
+-		rv = -(1U + (rv ^ P3T1755_TEMPERATURE_ABS_MASK));
++		rv = 1U + (rv ^ P3T1755_TEMPERATURE_ABS_MASK);
+ 	}
+ 	return rv;
+ }
