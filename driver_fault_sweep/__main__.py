@@ -12,7 +12,8 @@ import traceback
 from collections.abc import Sequence
 from pathlib import Path
 
-from driver_fault_sweep import devices, exemptions
+from driver_fault_sweep import devices
+from driver_fault_sweep.failure_lists import Kind, ListError, check, exempt, load
 from driver_fault_sweep.judgement import judge, judge_values
 from driver_fault_sweep.normal import try_values
 from driver_fault_sweep.program import Listing, NormalCheck, ProgramError, Scenario, listing
@@ -28,6 +29,9 @@ def arguments(given: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--json", metavar="FILE", type=Path, help="write the results and all transfers to this file")
     parser.add_argument(
         "--exemptions", metavar="FILE", type=Path, help="the failures that are on purpose, with reasons"
+    )
+    parser.add_argument(
+        "--known-problems", metavar="FILE", type=Path, help="the problems already known: fail only at a difference"
     )
     options = parser.parse_args(given)
     if options.fail is not None and options.scenario is None:
@@ -49,16 +53,18 @@ def chosen(listed: Listing, name: str | None, fail: int | None) -> tuple[tuple[S
 def try_driver(options: argparse.Namespace) -> int:
     # Without a folder in its name, the system would look for the program elsewhere.
     program = options.program.resolve()
-    on_purpose = exemptions.load(options.exemptions) if options.exemptions else ()
+    on_purpose = load(options.exemptions, Kind.EXEMPTIONS) if options.exemptions else ()
+    known = load(options.known_problems, Kind.KNOWN_PROBLEMS) if options.known_problems else None
     listed = listing(program)
     found = devices.devices(program)
     devices.check(found, listed)
     scenarios, checks = chosen(listed, options.scenario, options.fail)
     results = sweep(program, scenarios, options.fail)
-    exemptions.check(options.exemptions, on_purpose, listed, results)
-    judged = exemptions.exempt(on_purpose, judge(scenarios, results))
+    check(options.exemptions, on_purpose, listed, results)
+    check(options.known_problems, known or (), listed, results)
+    judged = exempt(on_purpose, judge(scenarios, results))
     values = judge_values(checks, try_values(program, checks))
-    report = Report(listed, found, results, judged, on_purpose, values)
+    report = Report(listed, found, results, judged, on_purpose, values, known)
     print(table(report))
     if options.json:
         options.json.write_text(json.dumps(as_json(report), indent=2) + "\n", encoding="utf-8")
@@ -69,7 +75,7 @@ def main(given: Sequence[str] | None = None) -> int:
     options = arguments(given)
     try:
         return try_driver(options)
-    except (ProgramError, devices.DeviceError, exemptions.ExemptionError, OSError) as problem:
+    except (ProgramError, devices.DeviceError, ListError, OSError) as problem:
         print(problem, file=sys.stderr)
     except Exception:  # noqa: BLE001
         # Python would end with 1, which means that the driver failed.

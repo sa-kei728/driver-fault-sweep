@@ -11,7 +11,7 @@ It builds the program with the drivers of Zephyr as they are, fails each transfe
 To try a program that is already built, such as one with a changed driver, run this in the folder of this repository:
 
 ```sh
-python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE] [--exemptions FILE]
+python3 -m driver_fault_sweep PROGRAM [--scenario NAME [--fail K]] [--json FILE] [--exemptions FILE] [--known-problems FILE]
 ```
 
 Both show the same table and end with the same exit codes. `PROGRAM` is described by [its own interface](program.md). `sweep` leaves its program in `sweep/zephyr/zephyr.exe` in the output folder, and `python3 scripts/zephyr.py tool-tests` leaves one for each broken driver, such as `tool-tests/retries/zephyr/zephyr.exe`. Leave a program in the folder where it was built, because the devicetree is read from there.
@@ -27,6 +27,7 @@ Both show the same table and end with the same exit codes. `PROGRAM` is describe
 | `--fail` | whole number, 1 or more | each transfer in turn | Fails only this transfer. Needs `--scenario`, and not with a normal check |
 | `--json` | path | no file | Writes the results and the records of all runs to this file, and replaces it if it exists |
 | `--exemptions` | path | no exemptions | Reads [the failures that are on purpose](#exemptions) from this file |
+| `--known-problems` | path | no list | Reads [the problems that are already known](#known-problems) from this file, and fails only at a difference |
 
 With `--scenario` and `--fail`, the run without a fault is still done first, because the judgement compares with it.
 
@@ -34,9 +35,9 @@ With `--scenario` and `--fail`, the run without a fault is still done first, bec
 
 | Code | Meaning |
 |---|---|
-| 0 | All pairs passed, apart from exempt failures |
-| 1 | At least one pair failed without an exemption, and everything could be tested |
-| 2 | Something could not be tested: a scenario was not ready, the device of a normal check did not take the value, a transfer never came, there was no pair at all, the options were wrong, an exemption was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
+| 0 | All pairs passed, apart from exempt failures. With `--known-problems`: exactly the problems of the list were found |
+| 1 | At least one pair failed without an exemption, and everything could be tested. With `--known-problems`: there was a new problem, or one of the list was not found |
+| 2 | Something could not be tested: a scenario was not ready, the device of a normal check did not take the value, a transfer never came, there was no pair at all, the options were wrong, an exemption or a known problem was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
 
 ## Table
 
@@ -45,12 +46,13 @@ The first line names the devices that were tried, the board, and the version of 
 - The first table has the enabled devices on the emulated I2C buses, from the devicetree of the build, with their addresses, scenarios, and normal checks. `not supported` is a device without any of them. It was not tried, and does not change the exit code.
 - `k` is the place of the failed transfer in the operation, counted from 1.
 - `Returned` is what the operation or the reading returned, and `-` when it did not come back.
-- `Error return`, `Recovery`, and `Time` are the three items of [the judgement](../specs/F03-judgement.md). `Normal` is the judgement of a normal check. An item that does not belong to the pair is `-`. What failed is in capitals, and `Reason` says why. `exempt` is a failure that is on purpose.
+- `Error return`, `Recovery`, `Time`, and `Remaining value` are the four items of [the judgement](../specs/F03-judgement.md). `Normal` is the judgement of a normal check. An item that does not belong to the pair is `-`. What failed is in capitals, and `Reason` says why. `exempt` is a failure that is on purpose.
 - A normal check has `none` and its value under `Failed transfer`, such as `none, value -10.5`.
 - A scenario without transfers has one line with `nothing to fail`. It is no pair, and does not count as passed.
 - A scenario that is wrong without a fault has one line with `NOT READY`. So does a value of a normal check that the device did not take. A pair whose transfer never came has `TEST ERROR`. None of these says anything about the driver.
 - The table of the parts has one line for each kind of part, also when it has several addresses. `4 of 5 passed` is 4 of the 5 pairs that were tried.
 - After the counts come the exemptions with their reasons, and how many there are. Those that were not needed, because nothing failed there, are apart. Exemptions of pairs that were not tried are left out.
+- With `--known-problems`, the known problems that were found come last, then those that were not found, and then the new ones. A part without an entry is left out.
 
 ## Exemptions
 
@@ -75,7 +77,7 @@ A driver may do something on purpose that counts as a failure, such as reading o
 | `scenario` | text | The scenario |
 | `number` | whole number | The failed transfer, `k` in the table |
 | `transfer` | text | The words under `Failed transfer` in the table, copied as they are |
-| `item` | `error_return`, `recovery`, or `time` | The one item that may fail. The others still count |
+| `item` | `error_return`, `recovery`, `time`, or `remaining_value` | The one item that may fail. The others still count |
 | `reason` | text | Why this is on purpose. It must not be empty |
 
 All fields must be there, and no others. The command ends with code 2 and names each exemption that is wrong when
@@ -84,6 +86,17 @@ All fields must be there, and no others. The command ends with code 2 and names 
 - the scenario does not exist, or the transfer with this number is not there or is another one. The driver has changed, and the exemption could hide something else. No table is shown. Scenarios that were not tried or not ready are not compared.
 
 An exemption that is not needed any more is no error. The table lists it apart, so that you can remove it.
+
+## Known Problems
+
+A problem of a driver that nobody has corrected yet is no exemption: nobody wants it, and the table has to show it. But a CI that fails each time because of it hides the next problem. The list says which problems are known, and the command ends with 0 as long as exactly those are found. [`app/known-problems.json`](../../app/known-problems.json) is the list for the unmodified drivers.
+
+The file has the same form as [the exemptions](#exemptions), with the name `known_problems` instead of `exemptions`, and the same mistakes end with code 2. The `reason` says what is wrong in the driver. The differences are:
+
+- A known problem stays `FAILED` in the table, and its pair does not count as passed.
+- A known problem that was not found ends with 1, so that somebody removes it from the list. An exempt failure is not found.
+- A failed normal check is always a new problem. The list has no place for it.
+- A problem of a pair that was not tried is not compared.
 
 ## JSON File
 
@@ -97,6 +110,7 @@ One object in UTF-8. A field without a value is `null`.
 | `scenarios` | array of objects | The scenarios that were tried |
 | `normal_checks` | array of objects | The normal checks that were tried |
 | `exemptions` | array of objects | The exemptions of the pairs that were tried, with the fields of [the list](#exemptions) and `used`: true when there was a failure to exempt |
+| `known_problems` | array of objects or `null` | The known problems of the pairs that were tried, with the fields of [the list](#known-problems) and `found`: true when it was found. `null` without `--known-problems` |
 
 Each device:
 
@@ -124,7 +138,7 @@ Each pair:
 |---|---|---|
 | `number` | whole number from 1 | The transfer that was to fail |
 | `verdict` | `passed`, `failed`, or `test error` | All items together. `passed` only when each item passed or was exempt |
-| `judgements` | object | `error_return`, `recovery`, and `time`, each with a `verdict` (`passed`, `failed`, `exempt`, or `not judged`) and a `reason`. Empty for a test error |
+| `judgements` | object | `error_return`, `recovery`, `time`, and `remaining_value`, each with a `verdict` (`passed`, `failed`, `exempt`, or `not judged`) and a `reason`. Empty for a test error |
 | `value_is_right` | true, false, or `null` | Whether the value was right although the operation returned no error. `null` when it returned an error or did not come back |
 | `outcome` | `finished`, `killed`, `crashed`, or `not failed` | How the run ended. `not failed`: the transfer never came |
 | `reason` | text | How the program ended, with its output. Empty when it finished |

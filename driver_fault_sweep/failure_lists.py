@@ -1,6 +1,7 @@
-"""Keeps what the driver does on purpose from counting as a failure.
+"""Reads the lists of failures that are no surprise: what the driver does on purpose, and the problems already known.
 
-docs/interfaces/command.md describes the file. Each exemption is for one judgement of one pair, and has a reason.
+docs/interfaces/command.md describes the files. Each entry is for one judgement of one pair, and has a reason. An
+exemption keeps the failure from counting. A known problem stays a failure, and only a difference to its list is news.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ import json
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -20,12 +22,19 @@ FIELDS = {"scenario": str, "number": int, "transfer": str, "item": str, "reason"
 ITEMS = {item.name.lower(): item for item in Item}
 
 
-class ExemptionError(Exception):
-    """The list cannot be used. The text names each exemption that is wrong."""
+class Kind(Enum):
+    """The name of the list in its file, and what one entry of it is called."""
+
+    EXEMPTIONS = ("exemptions", "Exemption")
+    KNOWN_PROBLEMS = ("known_problems", "Known problem")
+
+
+class ListError(Exception):
+    """The list cannot be used. The text names each entry that is wrong."""
 
 
 @dataclass(frozen=True)
-class Exemption:
+class Listed:
     """The transfer is there in words, so that it is noticed when the driver changes and the number means another."""
 
     scenario: str
@@ -41,7 +50,7 @@ class Exemption:
 def stop_at(path: Path, problems: Iterable[str]) -> None:
     found = [f"{path}: {problem}" for problem in problems]
     if found:
-        raise ExemptionError("\n".join(found))
+        raise ListError("\n".join(found))
 
 
 def problems_of_entry(entry: Any) -> Iterator[str]:
@@ -60,51 +69,55 @@ def problems_of_entry(entry: Any) -> Iterator[str]:
         yield "has no reason"
 
 
-def named(place: int, entry: Any) -> str:
+def named(kind: Kind, place: int, entry: Any) -> str:
     """Enough to find the entry, also when some of it is missing."""
     known = [f"{name} {entry[name]}" for name in ("scenario", "number", "item") if name in entry]
-    return f"Exemption {place} ({', '.join(known)})" if known else f"Exemption {place}"
+    start = f"{kind.value[1]} {place}"
+    return f"{start} ({', '.join(known)})" if known else start
 
 
-def load(path: Path) -> tuple[Exemption, ...]:
+def load(path: Path, kind: Kind) -> tuple[Listed, ...]:
+    name = kind.value[0]
     try:
         content = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as problem:
-        raise ExemptionError(f"{path} is not JSON: {problem}") from problem
-    entries = content.get("exemptions") if isinstance(content, dict) else None
+        raise ListError(f"{path} is not JSON: {problem}") from problem
+    entries = content.get(name) if isinstance(content, dict) else None
     if not isinstance(entries, list) or len(content) != 1:
-        raise ExemptionError(f"{path} needs one list with the name exemptions, and nothing else")
+        raise ListError(f"{path} needs one list with the name {name}, and nothing else")
     places = enumerate(entries, start=1)
-    stop_at(path, (f"{named(place, entry)} {what}" for place, entry in places for what in problems_of_entry(entry)))
-    exemptions = tuple(Exemption(**{**entry, "item": ITEMS[entry["item"]]}) for entry in entries)
-    twice = [name for name, count in Counter(map(str, exemptions)).items() if count > 1]
-    stop_at(path, (f"{name} is there more than once" for name in twice))
-    return exemptions
+    stop_at(
+        path, (f"{named(kind, place, entry)} {what}" for place, entry in places for what in problems_of_entry(entry))
+    )
+    found = tuple(Listed(**{**entry, "item": ITEMS[entry["item"]]}) for entry in entries)
+    twice = [text for text, count in Counter(map(str, found)).items() if count > 1]
+    stop_at(path, (f"{text} is there more than once" for text in twice))
+    return found
 
 
-def mismatch(exemption: Exemption, listing: Listing, results: dict[str, Result]) -> str:
+def mismatch(entry: Listed, listing: Listing, results: dict[str, Result]) -> str:
     """What does not fit to the driver, or nothing. A scenario that was not tried, or not ready, cannot be compared."""
     names = [scenario.name for scenario in listing.scenarios]
-    if exemption.scenario not in names:
+    if entry.scenario not in names:
         return f"there is no such scenario, only {', '.join(names)}"
-    result = results.get(exemption.scenario)
+    result = results.get(entry.scenario)
     if result is None or result.baseline is None or result.status is Status.NOT_READY:
         return ""
     transfers = {transfer.number: describe(transfer) for transfer in result.baseline.transfers}
-    if exemption.number not in transfers:
+    if entry.number not in transfers:
         return f"there is no such transfer, only {len(transfers)} in all"
-    actual = transfers[exemption.number]
-    return "" if exemption.transfer == actual else f"the transfer is {actual}, not {exemption.transfer}"
+    actual = transfers[entry.number]
+    return "" if entry.transfer == actual else f"the transfer is {actual}, not {entry.transfer}"
 
 
-def check(path: Path, exemptions: Sequence[Exemption], listing: Listing, results: Iterable[Result]) -> None:
-    """Stops when an exemption does not fit any more, because it could hide something else."""
+def check(path: Path, entries: Sequence[Listed], listing: Listing, results: Iterable[Result]) -> None:
+    """Stops when an entry does not fit any more, because it could hide something else."""
     tried = {result.scenario: result for result in results}
-    found = ((exemption, mismatch(exemption, listing, tried)) for exemption in exemptions)
-    stop_at(path, (f"{exemption} does not fit: {problem}" for exemption, problem in found if problem))
+    found = ((entry, mismatch(entry, listing, tried)) for entry in entries)
+    stop_at(path, (f"{entry} does not fit: {problem}" for entry, problem in found if problem))
 
 
-def exempt(exemptions: Iterable[Exemption], judged: Iterable[Judged]) -> tuple[Judged, ...]:
+def exempt(exemptions: Iterable[Listed], judged: Iterable[Judged]) -> tuple[Judged, ...]:
     """Only a failure becomes exempt. The other items of the pair stay as they are."""
     listed = {(exemption.scenario, exemption.number, exemption.item) for exemption in exemptions}
 

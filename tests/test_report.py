@@ -39,7 +39,7 @@ FAILED_TRANSFER = Transfer(1, 0x48, "read", 0, 2, -5)
 
 
 def pair(result: int, outcome: Outcome = Outcome.FINISHED) -> Pair:
-    run = Run(None, (FAILED_TRANSFER,), Operated(result, 0, Snapshot(2, 0)), None, Checked(0, 3))
+    run = Run(Snapshot(1, 0), (FAILED_TRANSFER,), Operated(result, 0, Snapshot(2, 0)), None, Checked(0, 3))
     return Pair("one", 1, outcome, run, "how it ended\nits output")
 
 
@@ -101,9 +101,9 @@ class Table(unittest.TestCase):
     def test_the_values_of_a_normal_check(self) -> None:
         shown = table(report(values=(value(0), value(-5), value(0, Outcome.NOT_SET))))
         for row in (
-            r"check +- +none, value 5\.5 +0 +- +- +- +passed",
-            r"check +- +none, value 5\.5 +-5 +- +- +- +FAILED +Without a fault, the reading returned -5",
-            r"check +- +none, value 5\.5 +- +- +- +- +NOT READY +how it ended",
+            r"check +- +none, value 5\.5 +0 +- +- +- +- +passed",
+            r"check +- +none, value 5\.5 +-5 +- +- +- +- +FAILED +Without a fault, the reading returned -5",
+            r"check +- +none, value 5\.5 +- +- +- +- +- +NOT READY +how it ended",
         ):
             self.assertRegex(shown, f"\n{row}\n")
         self.assertEqual(shown.splitlines()[-1], "Pairs of normal checks: 3, of which 1 passed, 1 failed, 1 not ready")

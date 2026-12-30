@@ -6,13 +6,14 @@
 
 ## Overview
 
-Drivers are hard to test for a failed transfer: a real board rarely fails at the moment you want, and handwritten tests miss places. This tool counts the transfers of an operation, fails each one in turn, and judges three things:
+Drivers are hard to test for a failed transfer: a real board rarely fails at the moment you want, and handwritten tests miss places. This tool counts the transfers of an operation, fails each one in turn, and judges four things:
 
 1. **Error:** the operation that failed returned an error.
 2. **Recovery:** the next normal read returns the right value.
 3. **Time:** the operation ended within a set time.
+4. **Remaining value:** right after the operation, the driver gives the old value or the new one, and not a mixture.
 
-**Status:** the first version is v0.1. Its [release](https://github.com/sa-kei728/driver-fault-sweep/releases) says what it does and what its limits are. One command builds a program with the driver, and shows the results. It can fail each transfer of an operation in turn, judge the three points, leave out what the driver does on purpose, and list the devices. The first version covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1. `main` is on the way to v0.2: it also covers the ADT7420, and reads some values without a fault.
+**Status:** the first version is v0.1. Its [release](https://github.com/sa-kei728/driver-fault-sweep/releases) says what it does and what its limits are. One command builds a program with the driver, and shows the results. It can fail each transfer of an operation in turn, judge the first three points, leave out what the driver does on purpose, and list the devices. The first version covers the unmodified P3T1755 temperature sensor driver on I2C, with Zephyr v4.5.1. `main` is on the way to v0.2: it also covers the ADT7420 and the SB-TSI, judges the remaining value, and reads some values without a fault.
 
 ## Getting Started
 

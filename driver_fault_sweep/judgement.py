@@ -1,4 +1,4 @@
-"""Judges how the driver reported a failed transfer, whether it works again, and how long it took.
+"""Judges how the driver reported a failed transfer, whether it works again, how long it took, and what value it left.
 
 It also judges what the driver read when nothing failed.
 
@@ -26,14 +26,15 @@ class Item(Enum):
     ERROR_RETURN = "error return"
     RECOVERY = "recovery"
     TIME = "time"
+    REMAINING_VALUE = "remaining value"
 
 
 class Verdict(Enum):
     PASSED = "passed"
     FAILED = "failed"
-    # It failed, but the driver does so on purpose, and exemptions.py has the reason.
+    # It failed, but the driver does so on purpose, and failure_lists.py has the reason.
     EXEMPT = "exempt"
-    # The program crashed before the operation was over, so nobody knows how long it would have taken.
+    # The program ended before the operation was over, so nobody knows how long it would have taken, or what it left.
     NOT_JUDGED = "not judged"
 
 
@@ -126,6 +127,20 @@ def time(baseline: Run, pair: Pair) -> Judgement:
     return judge(f"The operation took {longer} ms longer than without a fault")
 
 
+def remaining_value(baseline: Run, pair: Pair) -> Judgement:
+    """An application may use the value also after an error. An old value was right once, but a mixture never was."""
+    before, operated = pair.run.before, pair.run.operated
+    if before is None or operated is None or baseline.operated is None:
+        return Judgement(Verdict.NOT_JUDGED, ending(pair))
+    value, old, new = operated.after.value_micro, before.value_micro, baseline.operated.after.value_micro
+    if value in (old, new):
+        return passed(f"The operation left the value {in_units(value)}")
+    return failed(
+        f"The operation left the value {in_units(value)}, "
+        f"neither {in_units(old)} from before nor {in_units(new)} as without a fault"
+    )
+
+
 def judge_pair(scenario: Scenario, baseline: Run, pair: Pair) -> Judged:
     if pair.outcome is Outcome.NOT_FAILED:
         return Judged(pair, {})
@@ -133,6 +148,7 @@ def judge_pair(scenario: Scenario, baseline: Run, pair: Pair) -> Judged:
         Item.ERROR_RETURN: error_return(scenario, pair),
         Item.RECOVERY: recovery(scenario, baseline, pair),
         Item.TIME: time(baseline, pair),
+        Item.REMAINING_VALUE: remaining_value(baseline, pair),
     }
     return Judged(pair, judgements, value_is_right(scenario, pair.run))
 

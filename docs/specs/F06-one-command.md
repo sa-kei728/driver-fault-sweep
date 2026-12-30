@@ -6,7 +6,7 @@
 
 A test with many steps is a test that nobody runs. One command builds the program and shows the results. The CI uses the same command, so that nobody has to look for a difference between the two.
 
-It fulfils REQ-034 to REQ-036 in `docs/requirements.md`, and REQ-028 for a build that fails.
+It fulfils REQ-034 to REQ-036 and REQ-047 in `docs/requirements.md`, and REQ-028 for a build that fails.
 
 ## Behavior
 
@@ -16,6 +16,7 @@ It fulfils REQ-034 to REQ-036 in `docs/requirements.md`, and REQ-028 for a build
 - It takes the options of the tool as they are, and hands them on. So a new option of the tool works here too.
 - A build that fails, or a missing Zephyr, ends with 2. With 1, a CI would blame the driver.
 - What the command says about the build goes to the error output. The output has only the results.
+- The CI gives the command [the list of the known problems](../interfaces/command.md#known-problems), `app/known-problems.json`. So the check fails at a new problem, and also when a known one is gone. Without the list, the command ends with 1 for the known problems too.
 - Only the packages of Ubuntu need administrator rights, once, when the environment is prepared. The command itself needs none, and no board.
 
 ## Parts
@@ -24,8 +25,9 @@ It fulfils REQ-034 to REQ-036 in `docs/requirements.md`, and REQ-028 for a build
 |---|---|
 | `scripts/zephyr.py`: finds Zephyr, starts the build, and calls the tool | Yes: only which test of Zephyr has to be there |
 | `driver_fault_sweep/program.py`: builds the program | No |
-| `.github/workflows/zephyr.yml`: calls the same command | No |
+| `.github/workflows/zephyr.yml`: calls the same command, with the list of the known problems | No |
+| `app/known-problems.json`: the known problems of the unmodified drivers | Yes |
 
 ## Acceptance
 
-F06-1 to F06-3 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_one_command.py`, and [the development environment](../development.md) says how to run them. The tests expect the same judgements on every computer, and they run on the computer of a developer and in the CI.
+F06-1 to F06-4 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_one_command.py`, those of the known problems in `tests/native_sim/test_command.py` and `tests/test_failure_lists.py`, and [the development environment](../development.md) says how to run them. The tests expect the same judgements on every computer, and they run on the computer of a developer and in the CI.

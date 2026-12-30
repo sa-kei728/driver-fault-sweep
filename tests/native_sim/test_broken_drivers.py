@@ -1,4 +1,4 @@
-"""Tests the judgement with the driver of the P3T1755, unmodified and broken on purpose.
+"""Tests the judgement with the unmodified drivers, and with the one of the P3T1755 broken on purpose.
 
 These tests build programs for native_sim, so they need Ubuntu and Zephyr:
   python3 scripts/zephyr.py tool-tests
@@ -20,7 +20,10 @@ from driver_fault_sweep.program import TIME_LIMIT, listing
 from driver_fault_sweep.sweep import sweep
 
 Name = tuple[str, int]
+# The items that a driver of the P3T1755 is broken for.
 ALL = {Item.ERROR_RETURN, Item.RECOVERY, Item.TIME}
+# The unmodified driver of the SB-TSI leaves a mixture of two values when the read of the fraction fails.
+MIXTURE: Name = ("SC-8", 2)
 # The pairs in which the read of the temperature fails, and the one in which a one-shot reading cannot start.
 READS: tuple[Name, ...] = (("SC-1", 1), ("SC-2", 2))
 START: Name = ("SC-2", 1)
@@ -39,10 +42,11 @@ def judged(broken_driver: str = UNMODIFIED) -> dict[Name, Judged]:
 
 
 def failures(broken_driver: str = UNMODIFIED) -> dict[Name, set[Item]]:
-    """The items that failed, without the pairs that passed."""
+    """The items that failed, without the pairs that passed, and without the driver of the SB-TSI: it is never broken."""
     found = {
         name: {item for item, judgement in pair.judgements.items() if judgement.verdict is Verdict.FAILED}
         for name, pair in judged(broken_driver).items()
+        if name[0] != MIXTURE[0]
     }
     return {name: items for name, items in found.items() if items}
 
@@ -81,17 +85,29 @@ def running(program: Path) -> list[str]:
 
 
 class UnmodifiedDriver(unittest.TestCase):
-    # Covers: F07-2
-    def test_passes_everything(self) -> None:
-        self.assertEqual(len(judged()), 10)
+    # Covers: F03-15, F07-2
+    def test_passes_everything_except_one_problem_of_the_sb_tsi(self) -> None:
+        self.assertEqual(len(judged()), 12)
         for name, pair in judged().items():
             with self.subTest(pair=name):
-                self.assertEqual(
-                    {item: found.verdict for item, found in pair.judgements.items()}, dict.fromkeys(ALL, Verdict.PASSED)
-                )
+                expected = dict.fromkeys(Item, Verdict.PASSED)
+                if name == MIXTURE:
+                    expected[Item.REMAINING_VALUE] = Verdict.FAILED
+                self.assertEqual({item: found.verdict for item, found in pair.judgements.items()}, expected)
+
+    # Covers: F03-15
+    def test_a_mixture_of_two_values_fails_the_remaining_value(self) -> None:
+        self.assertIn(
+            "left the value 30.75, neither 20.75 from before nor 30.25",
+            reason(UNMODIFIED, MIXTURE, Item.REMAINING_VALUE),
+        )
+
+    # Covers: F03-16
+    def test_an_old_value_passes_the_remaining_value(self) -> None:
+        self.assertIn("left the value 20", reason(UNMODIFIED, ("SC-5", 1), Item.REMAINING_VALUE))
 
     def test_reads_each_value_without_a_fault(self) -> None:
-        self.assertEqual(len(values()), 10)
+        self.assertEqual(len(values()), 13)
         for name, judgement in values().items():
             with self.subTest(value=name):
                 self.assertIs(judgement and judgement.verdict, Verdict.PASSED)
@@ -106,7 +122,10 @@ class UnmodifiedDriver(unittest.TestCase):
 class BrokenDriver(unittest.TestCase):
     # Covers: F03-1
     def test_that_ignores_an_error_fails_the_error_return(self) -> None:
-        self.assertEqual(failures("ignores_read_error"), {name: {Item.ERROR_RETURN} for name in READS})
+        # It also makes a value of the 0 that it never received.
+        found = {Item.ERROR_RETURN, Item.REMAINING_VALUE}
+        self.assertEqual(failures("ignores_read_error"), dict.fromkeys(READS, found))
+        self.assertIn("left the value 0, neither 20", reason("ignores_read_error", READS[0], Item.REMAINING_VALUE))
 
     # Covers: F03-2
     def test_that_returns_errors_from_then_on_fails_the_recovery(self) -> None:
