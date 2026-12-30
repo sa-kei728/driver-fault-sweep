@@ -1,5 +1,6 @@
 """Tests how the output of the program is read, and that its document names what the code has."""
 
+import json
 import re
 import sys
 import unittest
@@ -12,6 +13,7 @@ from driver_fault_sweep.program import (
     Area,
     Checked,
     Content,
+    Conversion,
     Ending,
     Operated,
     ProgramError,
@@ -22,16 +24,22 @@ from driver_fault_sweep.program import (
     Transfer,
     Unfinished,
     ValueRun,
+    in_ms,
     in_units,
     parse,
     parse_value,
 )
 
-PREPARED = '@ {"event":"prepared","value_micro":20000000,"data":"","state":[{"address":1,"bytes":"1b"}]}\n'
+PREPARED = (
+    '@ {"event":"prepared","value_micro":20000000,"data":"","conversion":null,"state":[{"address":1,"bytes":"1b"}]}\n'
+)
 TRANSFER = '@ {"event":"transfer","number":1,"address":73,"direction":"read","first_byte":-1,"length":2,"result":-5}\n'
-OPERATED = '@ {"event":"operated","result":-5,"duration_ms":30,"value_micro":20000000,"data":"","state":[{"address":1,"bytes":"1b"}]}\n'
+OPERATED = (
+    '@ {"event":"operated","result":-5,"duration_ms":30,"value_micro":20000000,"data":"","conversion":null,'
+    '"state":[{"address":1,"bytes":"1b"}]}\n'
+)
 RETRIED = '@ {"event":"retried","result":0,"state":[]}\n'
-CHECKED = '@ {"event":"checked","result":0,"value_micro":40000000,"data":"","state":[]}\n'
+CHECKED = '@ {"event":"checked","result":0,"value_micro":40000000,"data":"","conversion":null,"state":[]}\n'
 STATE = (Area(1, "1b"),)
 DOCUMENTS = ["docs/interfaces/program.md", "docs/ja/interfaces/program.md"]
 
@@ -58,12 +66,21 @@ class Parse(unittest.TestCase):
                 parse(output)
 
     def test_reads_the_bytes_of_a_memory(self) -> None:
-        was_set = '@ {"event":"value_set","value_micro":null,"data":"0aff"}\n'
-        read = '@ {"event":"value_read","result":0,"value_micro":null,"data":"0aff"}\n'
+        was_set = '@ {"event":"value_set","value_micro":null,"before_micro":null,"data":"0aff"}\n'
+        read = '@ {"event":"value_read","result":0,"value_micro":null,"data":"0aff","conversion":null}\n'
         self.assertEqual(parse_value(was_set + read), ValueRun(Content(None, "0aff"), Reading(0, None, "0aff")))
 
+    def test_reads_how_far_a_conversion_was(self) -> None:
+        was_set = '@ {"event":"value_set","value_micro":7,"before_micro":4,"data":""}\n'
+        for state, after_us in (("none", None), ("running", 5_100), ("stopped", 5_100), ("finished", 12_000)):
+            shown = json.dumps({"state": state, "after_us": after_us, "needs_us": 12_000})
+            read = f'@ {{"event":"value_read","result":0,"value_micro":4,"data":"","conversion":{shown}}}\n'
+            with self.subTest(state=state):
+                reading = Reading(0, 4, "", Conversion(state, after_us, 12_000))
+                self.assertEqual(parse_value(was_set + read), ValueRun(Content(7, "", 4), reading))
+
     def test_does_not_mix_a_scenario_and_a_value(self) -> None:
-        value_set = '@ {"event":"value_set","value_micro":7,"data":""}\n'
+        value_set = '@ {"event":"value_set","value_micro":7,"before_micro":null,"data":""}\n'
         with self.assertRaises(ProgramError):
             parse(value_set)
         with self.assertRaises(ProgramError):
@@ -72,6 +89,9 @@ class Parse(unittest.TestCase):
     def test_shows_millionths_as_people_write_them(self) -> None:
         shown = [in_units(micro) for micro in (-128_000_000, -10_500_000, 0, 127_937_500, 1)]
         self.assertEqual(shown, ["-128", "-10.5", "0", "127.9375", "0.000001"])
+
+    def test_shows_microseconds_as_milliseconds(self) -> None:
+        self.assertEqual([in_ms(us) for us in (0, 5_100, 12_000, 12_001)], ["0", "5.1", "12", "12.001"])
 
 
 class Stopped(unittest.TestCase):

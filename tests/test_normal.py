@@ -11,8 +11,8 @@ from driver_fault_sweep.program import Content, Ending, NormalCheck, Reading, Un
 from driver_fault_sweep.sweep import Outcome
 
 CHECK = NormalCheck("made up", "no device", 1, (7, 8))
-SET = '@ {"event":"value_set","value_micro":7,"data":""}\n'
-READ = '@ {"event":"value_read","result":0,"value_micro":7,"data":""}\n'
+SET = '@ {"event":"value_set","value_micro":7,"before_micro":4,"data":""}\n'
+READ = '@ {"event":"value_read","result":0,"value_micro":7,"data":"","conversion":null}\n'
 
 
 def tried(*runs: str | Unfinished) -> tuple[ValuePair, ...]:
@@ -26,13 +26,13 @@ class TryValues(unittest.TestCase):
         self.assertEqual((first.outcome, first.run), (Outcome.NOT_SET, ValueRun()))
         self.assertEqual(first.reason, "It ended with 1\nrefused")
         self.assertEqual((second.outcome, second.number, second.value_micro), (Outcome.FINISHED, 2, 8))
-        self.assertEqual(second.run, ValueRun(Content(7), Reading(0, 7)))
+        self.assertEqual(second.run, ValueRun(Content(7, "", 4), Reading(0, 7)))
 
     def test_a_driver_that_does_not_come_back(self) -> None:
         for ending, outcome in ((Ending.KILLED, Outcome.KILLED), (Ending.CRASHED, Outcome.CRASHED)):
             with self.subTest(ending=ending):
                 first, _ = tried(Unfinished(ending, "how", SET), SET + READ)
-                self.assertEqual((first.outcome, first.run), (outcome, ValueRun(Content(7))))
+                self.assertEqual((first.outcome, first.run), (outcome, ValueRun(Content(7, "", 4))))
 
 
 if __name__ == "__main__":

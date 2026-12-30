@@ -5,12 +5,14 @@ from __future__ import annotations
 import dataclasses
 import unittest
 
-from driver_fault_sweep.judgement import LONGER_MS, Item, Verdict, judge_pair, judge_value
+from driver_fault_sweep.judgement import LONGER_MS, Item, Verdict, judge_pair, judge_value, not_tried
 from driver_fault_sweep.normal import ValuePair
 from driver_fault_sweep.program import (
     Area,
     Checked,
     Content,
+    Conversion,
+    Listing,
     NormalCheck,
     Operated,
     Reading,
@@ -22,7 +24,7 @@ from driver_fault_sweep.program import (
     State,
     ValueRun,
 )
-from driver_fault_sweep.sweep import Outcome, Pair
+from driver_fault_sweep.sweep import Outcome, Pair, Result, Status
 
 
 def state(*data: int) -> State:
@@ -188,6 +190,71 @@ class JudgeValue(unittest.TestCase):
 
     def test_a_value_that_the_emulator_did_not_take_is_not_judged(self) -> None:
         self.assertIsNone(self.verdict(None, Outcome.NOT_SET))
+
+
+class TooEarly(unittest.TestCase):
+    """What the reason says about a value that the driver did not wait for."""
+
+    CHECK = NormalCheck("made up", "no device", 62_500, (25_500_000,))
+    OLD = 40_000_000
+
+    def reason(self, conversion: Conversion | None, read: int = OLD) -> str:
+        run = ValueRun(Content(25_500_000, "", self.OLD), Reading(0, read, "", conversion))
+        judgement = judge_value(self.CHECK, ValuePair("made up", 1, 25_500_000, Outcome.FINISHED, run)).judgement
+        assert judgement is not None
+        self.assertIs(judgement.verdict, FAILED)
+        return judgement.reason
+
+    # Covers: F04-11
+    def test_names_the_time_after_the_start_and_the_time_that_it_needs(self) -> None:
+        shown = self.reason(Conversion("running", 5_100, 12_000))
+        self.assertIn("gave 40, the value from before, not 25.5. It read the value 5.1 ms after the start", shown)
+        self.assertIn("which needs 12 ms", shown)
+
+    # Covers: F04-12
+    def test_tells_a_conversion_that_never_started_or_was_stopped(self) -> None:
+        self.assertIn("No conversion had started", self.reason(Conversion("none", None, 12_000)))
+        self.assertIn("it had stopped the conversion", self.reason(Conversion("stopped", 5_100, 12_000)))
+
+    def test_says_nothing_of_a_conversion_that_is_not_the_reason(self) -> None:
+        for conversion in (None, Conversion("finished", 12_000, 12_000)):
+            with self.subTest(conversion=conversion):
+                self.assertTrue(self.reason(conversion, 7_000_000).endswith("gave 7, not 25.5"))
+
+
+class NotTried(unittest.TestCase):
+    """Whether the driver or the test is the reason that a scenario did not get ready."""
+
+    CHECKS = tuple(NormalCheck(name, device, 1, (5,)) for name, device in (("mine", "a"), ("other", "b")))
+    LISTING = Listing("1.2.3", "a board", "zero", (Scenario("one", "a", 2, False, 3),), CHECKS)
+
+    def status(self, status: Status, **results: int) -> Result:
+        """What becomes of the scenario when each of these checks returns this result."""
+        checks = {check.name: check for check in self.CHECKS}
+        values = [
+            judge_value(
+                checks[name],
+                ValuePair(name, 1, 5, Outcome.FINISHED, ValueRun(Content(5), Reading(result, 5))),
+            )
+            for name, result in results.items()
+        ]
+        [found] = not_tried([Result("one", status, None, reason="why")], self.LISTING, values)
+        return found
+
+    # Covers: F02-11, F04-10
+    def test_only_a_failed_check_of_the_same_device_is_the_reason(self) -> None:
+        for name, results, expected in (
+            ("its check failed", {"mine": -5, "other": 0}, Status.NOT_TRIED),
+            ("its check passed", {"mine": 0, "other": 0}, Status.NOT_READY),
+            ("the check of another device failed", {"mine": 0, "other": -5}, Status.NOT_READY),
+            ("no check", {}, Status.NOT_READY),
+        ):
+            with self.subTest(name):
+                self.assertIs(self.status(Status.NOT_READY, **results).status, expected)
+        self.assertEqual(self.status(Status.NOT_READY, mine=-5).reason, "mine failed\nwhy")
+
+    def test_a_scenario_that_was_swept_stays_so(self) -> None:
+        self.assertIs(self.status(Status.SWEPT, mine=-5).status, Status.SWEPT)
 
 
 if __name__ == "__main__":

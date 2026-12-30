@@ -1,0 +1,11 @@
+Waits for a one-shot conversion that it never started.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -99,7 +99,6 @@
+ 	}
+ 
+ 	if (config->oneshot_mode) {
+-		data->config_reg |= P3T1755_CONFIG_REG_OS;
+ 		ret = config->ops.write(dev, P3T1755_CONFIG_REG, &data->config_reg, 1);
+ 		if (ret != 0) {
+ 			LOG_ERR("One-shot configuration failed: %d", ret);

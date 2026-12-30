@@ -136,13 +136,14 @@ class Command(unittest.TestCase):
         for names, verdicts in (
             (("SC-1", "SC-2", "SC-4"), "passed  +passed  +passed  +passed  +-  +-"),
             (("NC-1",), "0  +-  +-  +-  +-  +passed  +-"),
+            (("NC-6",), "0  +-  +-  +-  +-  +passed  +-"),
         ):
             found = [row for row in rows if row.split()[0] in names]
             with self.subTest(names):
                 self.assertEqual(len(found), 5)
                 for row in found:
                     self.assertRegex(row, f"{verdicts} *$")
-        self.assertRegex(shown, r"\np3t1755  +5 of 5 passed  +5 of 5 passed\n")
+        self.assertRegex(shown, r"\np3t1755  +5 of 5 passed  +10 of 10 passed\n")
 
     def test_a_normal_check_can_be_tried_alone(self) -> None:
         done = command(program("drops_sign"), "--scenario=NC-1", "--json", self.file)
@@ -155,6 +156,23 @@ class Command(unittest.TestCase):
         self.assertEqual(
             [pair["verdict"] for pair in check["pairs"]], ["failed", "failed", "passed", "passed", "passed"]
         )
+
+    # Covers: F02-11, F04-10
+    def test_what_the_driver_kept_from_a_try_is_its_failure(self) -> None:
+        for arguments, tried in (((), ["SC-1"]), (("--scenario=SC-2",), [])):
+            with self.subTest(arguments):
+                done = command(program("wait_5ms"), *arguments, *self.known, "--json", self.file)
+                self.assertEqual((done.returncode, done.stderr), (EXIT_FAILED, ""))
+                rows = done.stdout.splitlines()
+                found = {name["name"]: name["builds"][0]["status"] for name in self.written()["scenarios"]}
+                for name in ("SC-2", "SC-4") if tried else ("SC-2",):
+                    self.assertEqual(found[name], "not tried")
+                    [row] = [row for row in rows if row.startswith(f"{name} ")]
+                    self.assertRegex(row, f"^{name} +- .*NOT TRIED.* NC-6 failed$")
+                for name in tried:
+                    self.assertEqual(found[name], "swept")
+                    [row] = [row for row in rows if row.startswith(f"{name} ")]
+                    self.assertRegex(row, f"^{name} +1 .* passed  +passed  +passed  +passed  +-  +- *$")
 
     # Covers: F02-9, F04-6, F06-4
     def test_a_problem_of_one_build_fails_the_pair_and_names_the_build(self) -> None:
@@ -191,7 +209,7 @@ class Command(unittest.TestCase):
     def test_the_devices_of_the_devicetree_are_listed(self) -> None:
         lines = command(program(), "--json", self.file).stdout.splitlines()
         self.assertRegex(lines[3], "^p3t1755@48 +0x48 +SC-1, SC-3 +NC-1$")
-        self.assertRegex(lines[4], "^p3t1755@49 +0x49 +SC-2, SC-4 +-$")
+        self.assertRegex(lines[4], "^p3t1755@49 +0x49 +SC-2, SC-4 +NC-6$")
         self.assertRegex(lines[5], "^adt7420@4a +0x4a +SC-5, SC-6, SC-7 +NC-2$")
         self.assertRegex(lines[6], "^sb-tsi@4c +0x4c +SC-8 +NC-3$")
         self.assertRegex(lines[7], "^mcp7940n@6f +0x6f +SC-9, SC-10, SC-11, SC-12 +NC-4$")

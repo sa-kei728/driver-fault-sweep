@@ -12,6 +12,8 @@
 #include <zephyr/drivers/i2c_emul.h>
 #include <zephyr/sys/util.h>
 
+#include "conversion.h"
+
 /* The generator refuses a definition with more registers. */
 #define PART_MAX_REGISTERS 16
 
@@ -49,8 +51,12 @@ struct part_emul_data {
 	uint8_t pointer;
 	/* What the part would measure now, in steps of its register. */
 	int32_t outside;
-	bool converting;
+	/* The last conversion since the part got the value outside. */
+	enum conversion_state conversion;
+	int64_t started_at_ticks;
 	int64_t done_at_ticks;
+	/* What the driver saw of it when it last read the value. */
+	struct conversion seen;
 	uint32_t write_count;
 	bool fail_reads;
 	bool fail_writes;
@@ -58,6 +64,12 @@ struct part_emul_data {
 
 void part_emul_reset(const struct emul *emul);
 void part_emul_set_outside(const struct emul *emul, int32_t steps);
+
+/* Leaves a value in the register, as from a conversion before the value outside changed. */
+void part_emul_leave_value(const struct emul *emul, int32_t steps);
+
+/* How far the conversion was when the driver last read the value, since the value outside was set. */
+void part_emul_get_conversion(const struct emul *emul, struct conversion *conversion);
 
 /* Past the bus. A read gives what was written last, also in the bits that are 0 for the driver. */
 uint16_t part_emul_get_register(const struct emul *emul, uint8_t address);

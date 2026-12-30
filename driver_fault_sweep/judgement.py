@@ -8,13 +8,14 @@ docs/specs/F03-judgement.md describes the rules. Nothing here knows the bus or t
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from itertools import zip_longest
 
 from driver_fault_sweep.normal import ValuePair
 from driver_fault_sweep.program import (
     Content,
+    Listing,
     NormalCheck,
     Reading,
     Run,
@@ -24,7 +25,16 @@ from driver_fault_sweep.program import (
     by_address,
     in_units,
 )
-from driver_fault_sweep.sweep import Outcome, Pair, Result, in_hex, wrong_effect, wrong_operation
+from driver_fault_sweep.sweep import (
+    Outcome,
+    Pair,
+    Result,
+    Status,
+    in_hex,
+    too_early,
+    wrong_effect,
+    wrong_operation,
+)
 
 # How much longer than without a fault the operation may take, in milliseconds of the simulation. Real time has its own
 # limit, program.TIME_LIMIT.
@@ -130,7 +140,7 @@ def wrong_check(scenario: Scenario, baseline: Run, run: Run) -> str:
         expected = f", not {scenario.checked_result}" if scenario.checked_result else ""
         return f"returned {checked.result}{expected}"
     if wrong := wrong_effect(checked.after, scenario.checked_micro, scenario.checked_data):
-        return wrong
+        return wrong + too_early(checked.after.conversion)
     # A sensor shows in its value whether it works. Of a memory, the check reads only a part.
     left = difference(checked.after.state, baseline.checked.after.state) if scenario.checked_micro is None else ""
     return f"left {left}" if left else ""
@@ -234,11 +244,19 @@ def first_wrong_byte(read: bytes, expected: bytes, offset: int) -> str:
     return ""
 
 
+def is_close(check: NormalCheck, value: int | None, right: int | None) -> bool:
+    """The emulator may round a value, by one step."""
+    return value is not None and right is not None and abs(value - right) <= check.step_micro
+
+
 def wrong_reading(check: NormalCheck, read: Reading, expected: Content, offset: int) -> str:
-    """How the reading differs from what is right, or nothing. The emulator may round a value, by one step."""
+    """How the reading differs from what is right, or nothing."""
     if read.value_micro is not None and expected.value_micro is not None:
-        is_right = abs(read.value_micro - expected.value_micro) <= check.step_micro
-        return "" if is_right else f"gave {in_units(read.value_micro)}, not {in_units(expected.value_micro)}"
+        if is_close(check, read.value_micro, expected.value_micro):
+            return ""
+        old = ", the value from before" if is_close(check, read.value_micro, expected.before_micro) else ""
+        wrong = f"gave {in_units(read.value_micro)}{old}, not {in_units(expected.value_micro)}"
+        return wrong + too_early(read.conversion)
     return first_wrong_byte(bytes.fromhex(read.data), bytes.fromhex(expected.data), offset)
 
 
@@ -261,3 +279,24 @@ def judge_value(check: NormalCheck, pair: ValuePair) -> JudgedValue:
 def judge_values(checks: Iterable[NormalCheck], pairs: Iterable[ValuePair]) -> tuple[JudgedValue, ...]:
     named = {check.name: check for check in checks}
     return tuple(judge_value(named[pair.check], pair) for pair in pairs)
+
+
+def not_tried(results: Iterable[Result], listing: Listing, values: Iterable[JudgedValue]) -> tuple[Result, ...]:
+    """Tells a scenario that the driver kept from getting ready from one that the test did.
+
+    The driver is the reason when it also fails a normal check of the same device in the same build.
+    """
+    devices = {one.name: one.device for one in listing.everything()}
+    failures: dict[str, list[str]] = {}
+    for value in values:
+        checks = failures.setdefault(devices[value.pair.check], [])
+        if value.judgement and value.judgement.verdict is Verdict.FAILED and value.pair.check not in checks:
+            checks.append(value.pair.check)
+
+    def after(result: Result) -> Result:
+        checks = failures.get(devices[result.scenario])
+        if result.status is not Status.NOT_READY or not checks:
+            return result
+        return replace(result, status=Status.NOT_TRIED, reason=f"{', '.join(checks)} failed\n{result.reason}")
+
+    return tuple(map(after, results))

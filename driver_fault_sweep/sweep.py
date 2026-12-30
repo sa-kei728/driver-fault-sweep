@@ -10,7 +10,18 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from driver_fault_sweep.program import Ending, Run, Scenario, Snapshot, Unfinished, by_address, parse, run
+from driver_fault_sweep.program import (
+    Conversion,
+    Ending,
+    Run,
+    Scenario,
+    Snapshot,
+    Unfinished,
+    by_address,
+    in_ms,
+    parse,
+    run,
+)
 
 
 class Outcome(Enum):
@@ -32,6 +43,8 @@ class Status(Enum):
     NOTHING_TO_FAIL = "nothing to fail"
     # Without any fault the driver did not do what it should, so a fault would show nothing.
     NOT_READY = "not ready"
+    # As not ready, but a normal check shows that the driver is the reason, and not the test.
+    NOT_TRIED = "not tried"
 
 
 @dataclass(frozen=True)
@@ -81,6 +94,18 @@ def wrong_effect(after: Snapshot, value_micro: int | None, data: str) -> str:
     return ""
 
 
+def too_early(conversion: Conversion | None) -> str:
+    """The conversion that the driver did not wait for, as a sentence after what went wrong, or nothing."""
+    if conversion is None or conversion.state == "finished":
+        return ""
+    if conversion.state == "none":
+        return ". No conversion had started when it read the value"
+    needs = f"which needs {in_ms(conversion.needs_us)} ms"
+    if conversion.state == "stopped":
+        return f". Before it read the value, it had stopped the conversion, {needs}"
+    return f". It read the value {in_ms(conversion.after_us or 0)} ms after the start of the conversion, {needs}"
+
+
 def wrong_operation(scenario: Scenario, after: Snapshot) -> str:
     """How what the operation did differs from what is right, or nothing."""
     actual = by_address(after.state)
@@ -102,11 +127,11 @@ def problem(baseline: Run, scenario: Scenario) -> str:
     if operated.result:
         return f"Without a fault, the operation returned {operated.result}"
     if wrong := wrong_operation(scenario, operated.after):
-        return f"Without a fault, the driver {wrong}, after the operation"
+        return f"Without a fault, the driver {wrong}, after the operation{too_early(operated.after.conversion)}"
     if checked.result != scenario.checked_result:
         return f"Without a fault, the check after it returned {checked.result}, not {scenario.checked_result}"
     if wrong := wrong_effect(checked.after, scenario.checked_micro, scenario.checked_data):
-        return f"Without a fault, the driver {wrong}, after the check"
+        return f"Without a fault, the driver {wrong}, after the check{too_early(checked.after.conversion)}"
     return ""
 
 

@@ -29,7 +29,7 @@ Each event is one line on the standard output: `@ `, and then a JSON object. Oth
 | `operated` | The operation is over |
 | `retried` | The operation returned an error, puts the settings of the device back, and was done again |
 | `checked` | The next thing that an application does is over. For a sensor, it has another temperature than before, and the driver has read it. For a memory, the driver has written other bytes and read them back. For a check of the clock MCP7940N, it was done once more |
-| `value_set` | The sensor of a normal check has its value, or the memory is filled with other bytes than the driver is to write. The driver has not run yet |
+| `value_set` | The sensor of a normal check has its value, or the memory is filled with other bytes than the driver is to write. Before the value, the sensor had another one. The driver has not run yet |
 | `value_read` | The driver has read the value of a normal check, or has written the range and read it back |
 | `built` | `--list` was given. What the program was built for |
 | `scenario` | `--list` was given. A scenario that the program can run |
@@ -38,8 +38,12 @@ Each event is one line on the standard output: `@ `, and then a JSON object. Oth
 | Field | Events | Type and unit | Meaning |
 |---|---|---|---|
 | `value_micro` | `prepared`, `operated`, `checked`, `value_set`, `value_read` | whole number, millionths of a degree Celsius, or `null` | The value that the driver gives to an application. In `value_set`, the value that the device was given. `null` when the driver gives no value, such as that of a memory |
+| `before_micro` | `value_set` | whole number, millionths of a degree Celsius, or `null` | The value that the device had before. A driver that does not wait for a measurement on request reads this one. `null` for a memory |
 | `data` | `prepared`, `operated`, `checked`, `value_set`, `value_read` | text, [bytes](#bytes) | The bytes that the driver gives to an application. In `value_set`, the bytes that the driver is to write. Empty when it reads no bytes |
-| `state` | `prepared`, `operated`, `retried`, `checked` | list of [areas](#bytes) | What the driver can change in the device, read from the emulator and not through the bus. For the P3T1755 and the ADT7420, the configuration register. For the MCP7940N, the register of the weekday, which also has the bits of the battery, and the whole memory. For the AT24, the whole memory. Empty for the SB-TSI, because its driver changes nothing |
+| `state` | `prepared`, `operated`, `retried`, `checked` | list of [areas](#bytes) | Has another meaning within `conversion`, see there. What the driver can change in the device, read from the emulator and not through the bus. For the P3T1755 and the ADT7420, the configuration register. For the MCP7940N, the register of the weekday, which also has the bits of the battery, and the whole memory. For the AT24, the whole memory. Empty for the SB-TSI, because its driver changes nothing |
+| `conversion` | `prepared`, `operated`, `checked`, `value_read` | object, or `null` | How far a measurement on request was when the driver last read the value from the device. Its `state` is `none` (no conversion had started), `running`, `stopped` (the driver stopped it before its end), or `finished`. `null` when the device measures all the time, or when its emulator does not know |
+| `after_us` | in `conversion` | whole number, microseconds, or `null` | The time from the start of the conversion to the reading. `null` when the `state` is `none` |
+| `needs_us` | in `conversion` | whole number, microseconds | How long the conversion takes at most, as the datasheet says |
 | `number` | `transfer` | whole number from 1 | The place of the transfer in the operation |
 | `address` | `transfer` | whole number | The address of the device on the bus. In an area, [something else](#bytes) |
 | `direction` | `transfer` | `read` or `write` | `read` when any part of the transfer reads |

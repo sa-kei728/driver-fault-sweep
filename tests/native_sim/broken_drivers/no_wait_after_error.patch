@@ -1,0 +1,29 @@
+Does not wait for a one-shot conversion any more, once the read of a value has failed.
+--- a/drivers/sensor/nxp/p3t1755/p3t1755.c
++++ b/drivers/sensor/nxp/p3t1755/p3t1755.c
+@@ -79,6 +79,8 @@
+ }
+ #endif
+ 
++static bool failed;
++
+ static int p3t1755_sample_fetch(const struct device *dev, enum sensor_channel chan)
+ {
+ 	const struct p3t1755_config *config = dev->config;
+@@ -106,12 +108,15 @@
+ 			goto put_and_return;
+ 		}
+ 		/* Maximum one-shot conversion time per specification is 12ms */
+-		k_sleep(K_MSEC(12));
++		if (!failed) {
++			k_sleep(K_MSEC(12));
++		}
+ 	}
+ 
+ 	ret = config->ops.read(dev, P3T1755_TEMPERATURE_REG, raw_temp, 2);
+ 	if (ret != 0) {
+ 		LOG_ERR("Temperature read failed: %d", ret);
++		failed = true;
+ 	}
+ 
+ put_and_return:

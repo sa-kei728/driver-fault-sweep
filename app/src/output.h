@@ -20,6 +20,9 @@ void output_value(const struct scenario *scenario);
 /* The bytes that the scenario has read. */
 void output_data(const struct scenario *scenario);
 
+/* How far a conversion was when the driver last read the value, or null when the part has none to wait for. */
+void output_conversion(const struct emul *emul, get_conversion_t get_conversion);
+
 /* What the program is built with, all scenarios, and all normal checks. */
 void output_list(const struct part *const *parts, size_t count);
 

@@ -43,9 +43,11 @@ START: Name = ("SC-2", 1)
 RESUMES: tuple[Name, ...] = (("SC-4", 1), ("SC-4", 2))
 # The pairs in which the write of one of 4 bytes fails.
 WRITES: tuple[Name, ...] = (("SC-11", 1), ("SC-11", 2), ("SC-11", 3), ("SC-11", 4))
-# The values of the normal check of the P3T1755 below 0, and the pairs with the last byte of the memory.
-BELOW_ZERO = {("NC-1", "value -128"), ("NC-1", "value -10.5")}
+# The values of the normal checks of the P3T1755 below 0, and the pairs with the last byte of the memory.
+BELOW_ZERO = {(check, value) for check in ("NC-1", "NC-6") for value in ("value -128", "value -10.5")}
 LAST_BYTE = {("NC-4", "1 byte at the offset 63"), ("NC-4", "64 bytes at the offset 0")}
+# All values of the measurement on request, which the P3T1755 needs 12 ms for.
+ON_REQUEST = {("NC-6", f"value {value}") for value in ("-128", "-10.5", "0", "25.5", "127.9375")}
 
 
 @functools.cache
@@ -138,10 +140,10 @@ class UnmodifiedDriver(unittest.TestCase):
     def test_an_old_value_passes_the_remaining_value(self) -> None:
         self.assertIn("left the value 20", reason(UNMODIFIED, ("SC-5", 1), Item.REMAINING_VALUE))
 
-    # Covers: F02-10, F03-25
+    # Covers: F02-10, F03-25, F03-26
     def test_reads_each_value_without_a_fault(self) -> None:
         for build in KNOWN:
-            self.assertEqual(len(values(build)), 21)
+            self.assertEqual(len(values(build)), 26)
             for name, judgement in values(build).items():
                 with self.subTest(build=build, value=name):
                     self.assertIs(judgement and judgement.verdict, Verdict.PASSED)
@@ -241,6 +243,36 @@ class BrokenDriver(unittest.TestCase):
     def test_that_skips_the_last_byte_fails_the_normal_checks_with_that_byte(self) -> None:
         self.assertEqual(set(value_failures("skips_last_byte")), LAST_BYTE)
         self.assertEqual(failures("skips_last_byte"), {})
+
+    # Covers: F03-27, F07-5
+    def test_that_waits_too_short_fails_the_normal_check_with_every_value(self) -> None:
+        for broken_driver in ("no_wait", "wait_5ms", "wait_8ms"):
+            with self.subTest(broken_driver):
+                self.assertEqual(set(value_failures(broken_driver)), ON_REQUEST)
+                self.assertEqual(failures(broken_driver), {})
+
+    # Covers: F04-11
+    def test_that_waits_too_short_fails_with_the_time_that_it_waited(self) -> None:
+        for broken_driver, waited in (("no_wait", "0"), ("wait_5ms", "5.1"), ("wait_8ms", "8.1")):
+            with self.subTest(broken_driver):
+                self.assertIn(
+                    "gave 40, the value from before, not 25.5. It read the value "
+                    f"{waited} ms after the start of the conversion, which needs 12 ms",
+                    value_failures(broken_driver)["NC-6", "value 25.5"],
+                )
+
+    # Covers: F04-12
+    def test_that_starts_no_conversion_fails_with_that(self) -> None:
+        found = value_failures("no_start")
+        self.assertEqual(set(found), ON_REQUEST)
+        for name, why in found.items():
+            with self.subTest(value=name):
+                self.assertIn("No conversion had started when it read the value", why)
+
+    # Covers: F07-6
+    def test_that_waits_too_short_only_after_a_failure_fails_only_the_recovery(self) -> None:
+        self.assertEqual(failures("no_wait_after_error"), {("SC-2", 2): {Item.RECOVERY}})
+        self.assertEqual(value_failures("no_wait_after_error"), {})
 
     # Covers: F07-1
     def test_there_is_one_for_each_item_alone(self) -> None:

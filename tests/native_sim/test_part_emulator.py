@@ -16,7 +16,7 @@ from driver_fault_sweep.sweep import sweep
 DEFINITION = program.SOURCE / "parts" / "p3t1755.yaml"
 PASSED = re.compile(r"^ PASS - (test_\w+)", re.MULTILINE)
 # The handwritten tests of Zephyr, and the ones in part_emulator/src.
-HANDWRITTEN, OWN = 11, 9
+HANDWRITTEN, OWN = 11, 14
 
 
 class SameResultsTest(unittest.TestCase):

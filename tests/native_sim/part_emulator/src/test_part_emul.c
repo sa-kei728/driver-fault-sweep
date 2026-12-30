@@ -40,6 +40,22 @@ static void expect_degrees(int degrees)
 	zassert_equal(degrees * 256, (int16_t)(bytes[0] << 8 | bytes[1]));
 }
 
+static void expect_conversion(enum conversion_state state, int64_t after_us)
+{
+	struct conversion found;
+
+	part_emul_get_conversion(emul, &found);
+	zassert_equal(state, found.state);
+	if (state == CONVERSION_UNKNOWN) {
+		return;
+	}
+	zassert_equal(12000, found.needs_us);
+	if (state != CONVERSION_NONE) {
+		/* A sleep and a transfer take up to a tick of 0.1 ms longer. */
+		zassert_between_inclusive(found.after_us, after_us, after_us + 200);
+	}
+}
+
 /* In shutdown, with 10 degrees from the conversions before it. */
 static void before(void *fixture)
 {
@@ -135,6 +151,62 @@ ZTEST(part_emul, test_what_the_part_does_not_have)
 	zassert_equal(-EIO, i2c_burst_read_dt(&bus, 0x04, bytes, sizeof(bytes)));
 	zassert_equal(-EIO, i2c_burst_write_dt(&bus, TEMPERATURE, bytes, sizeof(bytes)));
 	expect_degrees(10);
+}
+
+/* Covers: F08-5 */
+ZTEST(part_emul, test_how_far_the_conversion_was_at_the_read)
+{
+	set_degrees(20);
+	configure(ONE_SHOT | SHUTDOWN);
+	k_sleep(K_MSEC(5));
+	expect_conversion(CONVERSION_UNKNOWN, 0);
+	expect_degrees(10);
+	expect_conversion(CONVERSION_RUNNING, 5000);
+	k_sleep(K_MSEC(8));
+	/* It counts when the driver reads, and not when somebody asks. */
+	expect_conversion(CONVERSION_RUNNING, 5000);
+	expect_degrees(20);
+	expect_conversion(CONVERSION_FINISHED, 13000);
+}
+
+/* Covers: F08-6 */
+ZTEST(part_emul, test_no_conversion_since_the_value_was_set)
+{
+	configure(ONE_SHOT | SHUTDOWN);
+	k_sleep(K_MSEC(13));
+	set_degrees(20);
+	expect_degrees(10);
+	expect_conversion(CONVERSION_NONE, 0);
+}
+
+ZTEST(part_emul, test_a_conversion_that_another_write_stops)
+{
+	set_degrees(20);
+	configure(ONE_SHOT | SHUTDOWN);
+	k_sleep(K_MSEC(5));
+	configure(SHUTDOWN);
+	k_sleep(K_MSEC(20));
+	expect_degrees(10);
+	expect_conversion(CONVERSION_STOPPED, 25000);
+}
+
+/* Covers: F08-7 */
+ZTEST(part_emul, test_a_continuous_conversion_has_no_time)
+{
+	configure(0);
+	set_degrees(20);
+	expect_degrees(20);
+	expect_conversion(CONVERSION_UNKNOWN, 0);
+}
+
+ZTEST(part_emul, test_a_value_left_from_before)
+{
+	set_degrees(20);
+	part_emul_leave_value(emul, 40 * 16);
+	expect_degrees(40);
+	configure(ONE_SHOT | SHUTDOWN);
+	k_sleep(K_MSEC(13));
+	expect_degrees(20);
 }
 
 ZTEST(part_emul, test_the_length_of_a_register)

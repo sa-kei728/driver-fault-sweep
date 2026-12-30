@@ -6,7 +6,7 @@
 
 After a failed transfer, a driver has to say so, work again, not take forever, and not leave a value that was never right. This feature looks at each pair of [the sweep](F02-sweep.md) and says for each of the four whether it holds, and why. It also judges the driver without a fault. To show that the judgement finds something, it comes with drivers that are broken on purpose (F07).
 
-It fulfils REQ-014 to REQ-025, REQ-037 to REQ-039, REQ-041 to REQ-043, and REQ-050 to REQ-052 in `docs/requirements.md`.
+It fulfils REQ-014 to REQ-025, REQ-037 to REQ-039, REQ-041 to REQ-043, REQ-050 to REQ-052, REQ-070, and REQ-071 in `docs/requirements.md`.
 
 ## Behavior
 
@@ -35,12 +35,14 @@ A driver can also be wrong when nothing fails, such as below 0 degrees. A normal
 
 A memory has no such values. There, the driver writes a range and reads it back: the first byte, some bytes in the middle, the last byte, and all of them. Before that, each byte of the memory has another content than the driver is to write.
 
+The P3T1755 has two checks, one while it measures all the time (NC-1), and one for a measurement on request (NC-6). On request, a conversion takes up to 12 ms, and the device gives the value from before until it ends. So the check first leaves another temperature in the device, 40 degrees Celsius, for each value that it gives. A driver that reads too early gets the 40 degrees, and fails also at 0 degrees, where a register that was never filled would look right. When it read too early, the reason has the time since the start of the conversion and the time that it needs, or says that no conversion had started.
+
 - The check passes when the reading returned 0 and the value differs from the given one by at most one step of the device. The emulator may round the value, so one step says nothing about the driver.
 - For a memory, the bytes that were read have to be the ones that were written, all of them. Nothing rounds them.
 - A driver that returns an error and still gives the right value or bytes fails. Without a fault, there is nothing to report.
 - After a program was killed or crashed within the reading, the check has failed, and the reason says how the program ended.
 - When the emulator does not take the value, the pair has the outcome `NOT_SET` and no judgement. This says nothing about the driver.
-- The normal checks and the sweep do not depend on each other. When a scenario is not ready, the normal checks still run, and show what is wrong without a fault.
+- What the sweep finds does not change the normal checks. When a scenario is not ready, the normal checks of its device run in any case. When one of them fails, the driver is why, and [the scenario becomes `NOT_TRIED`](F02-sweep.md#behavior).
 - The list of exemptions and [the list of known problems](../interfaces/command.md#known-problems) are only for failed transfers.
 
 ## Parts
@@ -59,7 +61,7 @@ A memory has no such values. There, the driver writes a range and reads it back:
 
 Each is a patch in `tests/native_sim/broken_drivers/`, and its first line says what it does. The last two are for the MCP7940N, and all others for the P3T1755.
 
-With the unmodified drivers of the P3T1755, the ADT7420, the SB-TSI, the MCP7940N, and the AT24, 21 of the 28 pairs of the sweep and all 21 pairs of the normal checks pass everything. Three of the others are problems of the drivers, and not made on purpose:
+With the unmodified drivers of the P3T1755, the ADT7420, the SB-TSI, the MCP7940N, and the AT24, 21 of the 28 pairs of the sweep and all 26 pairs of the normal checks pass everything. Three of the others are problems of the drivers, and not made on purpose:
 
 - SC-8 with k=2 fails `REMAINING_VALUE`: the driver of the SB-TSI stores the whole degrees before it reads the fraction.
 - SC-9 and SC-10 with k=1 fail `ERROR_RETURN`, `RECOVERY`, and `REMAINING_VALUE`: when the driver of the MCP7940N cannot read the register of the weekday, it goes on with a variable that it never set, and can write it to the register. SC-9 fails only in the build `pattern`, and SC-10 only in `zero`.
@@ -76,7 +78,10 @@ The last four, SC-13 with k=1 to 3 and SC-14 with k=1, fail only `ERROR_RETURN`,
 | `waits` | `TIME` |
 | `stops` | `ERROR_RETURN`, `RECOVERY`, and `TIME`. `REMAINING_VALUE` is not judged |
 | `crashes`, `panics` | `ERROR_RETURN` and `RECOVERY`. `TIME` and `REMAINING_VALUE` are not judged |
-| `refuses_negative`, `drops_sign` | Only the normal check, at the two values below 0 |
+| `refuses_negative`, `drops_sign` | Only the two normal checks, at the two values below 0 |
+| `no_wait`, `wait_5ms`, `wait_8ms` | The normal check of the measurement on request, at every value. SC-2 and SC-4 are not tried |
+| `no_start` | The same. The driver never starts the conversion |
+| `no_wait_after_error` | `RECOVERY`, after the reading of the temperature failed. The normal checks pass |
 | `skips_last_byte` | Only the normal check, at the last byte and at the whole memory |
 | `stops_writing` | `RECOVERY`, after a failed write |
 
@@ -93,4 +98,4 @@ These patches are only for the tests. `sweep` always tries the drivers of Zephyr
 
 ## Acceptance
 
-F03-1 to F03-25, and F07-1 to F07-4 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_broken_drivers.py` and `tests/test_judgement.py`, those of the runs of normal checks in `tests/test_normal.py`, those of the two lists in `tests/native_sim/test_command.py` and `tests/test_failure_lists.py`, and [the development environment](../development.md) says how to run them.
+F03-1 to F03-27, and F07-1 to F07-6 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_broken_drivers.py` and `tests/test_judgement.py`, those of the runs of normal checks in `tests/test_normal.py`, those of the two lists in `tests/native_sim/test_command.py` and `tests/test_failure_lists.py`, and [the development environment](../development.md) says how to run them.
