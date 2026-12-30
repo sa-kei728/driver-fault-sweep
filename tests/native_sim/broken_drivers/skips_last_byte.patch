@@ -1,0 +1,14 @@
+The driver does not write the last byte of the memory, and returns success.
+--- a/drivers/bbram/bbram_microchip_mcp7940n.c
++++ b/drivers/bbram/bbram_microchip_mcp7940n.c
+@@ -195,6 +195,10 @@
+ 	while (i < size) {
+ 		LOG_DBG("Write 0x%x to 0x%x", buffer[i],
+ 			(MICROCHIP_MCP7940N_SRAM_OFFSET + offset + i));
++		if (offset + i == MICROCHIP_MCP7940N_SRAM_SIZE - 1) {
++			++i;
++			continue;
++		}
+ 		rc = i2c_reg_write_byte_dt(&config->i2c,
+ 					   (MICROCHIP_MCP7940N_SRAM_OFFSET + offset + i),
+ 					   buffer[i]);

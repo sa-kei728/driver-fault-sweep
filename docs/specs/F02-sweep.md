@@ -6,7 +6,7 @@
 
 A handwritten test misses the transfers that nobody thought of. This feature counts the transfers of each scenario and fails every one of them, one in each run. It says how each run went. Whether the driver did well is [the judgement](F03-judgement.md), which builds on this and is not part of it.
 
-It fulfils REQ-006 to REQ-013 in `docs/requirements.md`.
+It fulfils REQ-006 to REQ-013 and REQ-044 in `docs/requirements.md`.
 
 ## Behavior
 
@@ -18,7 +18,7 @@ It fulfils REQ-006 to REQ-013 in `docs/requirements.md`.
   |---|---|
   | `SWEPT` | Each of its transfers failed in one run |
   | `NOTHING_TO_FAIL` | It has no transfer. It counts no pair, so nobody takes it for a success |
-  | `NOT_READY` | The run without a fault returned an error, gave another temperature than the expected one, also in the reading after the operation, or did not come to its end. The sweep leaves its pairs out, because a fault would show nothing, and goes on with the next scenario |
+  | `NOT_READY` | The run without a fault returned an error, gave another temperature, other bytes, or other settings than the expected ones, also in what follows the operation, or did not come to its end. The sweep leaves its pairs out, because a fault would show nothing, and goes on with the next scenario |
 
 - A pair ends in one of four ways:
 
@@ -30,6 +30,8 @@ It fulfils REQ-006 to REQ-013 in `docs/requirements.md`.
   | `NOT_FAILED` | The operation never came to the transfer. This is a mistake of the test and says nothing about the driver |
 
 - After `KILLED` and `CRASHED`, the record has what was over by then, and the sweep goes on with the next pair.
+- All of this happens twice, with two builds of the program. They differ only in what a local variable has that the driver never set: 0 in `zero`, and bytes that are not 0 in `pattern`. A driver that goes on with such a variable after a failed read can look right in one of them by chance. A pair is still one pair, and passes only when it passes in both.
+- The sweep refuses two programs that fill the variables in the same way, or that differ in anything else that they report about themselves. Their results would not belong together.
 
 ## Parts
 
@@ -37,11 +39,13 @@ It fulfils REQ-006 to REQ-013 in `docs/requirements.md`.
 |---|---|
 | `driver_fault_sweep/sweep.py`: counts, goes through the pairs, and says how each went | No |
 | `driver_fault_sweep/program.py`: the time limit, and the report of a program that did not come to its end | No |
+| `driver_fault_sweep/trials.py`: tries each program, and puts the results of the builds together | No |
 | `app/src/temperature.c`: the operations of the scenarios, and the temperatures that they expect, for all temperature sensors | Only that it is a temperature sensor |
-| `app/src/p3t1755.c`, `app/src/adt7420.c`, `app/src/sb_tsi.c`: the scenarios of each part | Yes |
+| `app/src/memory.c`: fills a memory, writes a range, and reads it back | Only that it is a memory |
+| `app/src/p3t1755.c`, `app/src/adt7420.c`, `app/src/sb_tsi.c`, `app/src/mcp7940n.c`: the scenarios of each part | Yes |
 
-To see what the tool does with a driver that has a fault, `app/CMakeLists.txt` takes a patch as `DRIVER_PATCH`. It puts the patch on a copy of the driver in the folder of the build, and builds that copy instead. The source of Zephyr stays as it is. The patches are in `tests/native_sim/broken_drivers/`.
+To see what the tool does with a driver that has a fault, `app/CMakeLists.txt` takes a patch as `DRIVER_PATCH`. The patch changes one file of a driver. The build puts it on a copy in its own folder, and builds that copy instead of the file. The source of Zephyr stays as it is. The patches are in `tests/native_sim/broken_drivers/`.
 
 ## Acceptance
 
-F02-1 to F02-7 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_sweep.py`, and [the development environment](../development.md) says how to run them.
+F02-1 to F02-7 and F02-9 in `docs/requirements.md`. Their tests are in `tests/native_sim/test_sweep.py`, that of F02-9 in `tests/test_report.py` and `tests/native_sim/test_broken_drivers.py`, and [the development environment](../development.md) says how to run them.

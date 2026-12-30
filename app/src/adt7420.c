@@ -23,13 +23,15 @@ static int set_temperature(const struct emul *emul, int64_t micro)
 	return temperature_set_channel(emul, micro, &range);
 }
 
-static uint32_t configuration(const struct emul *emul)
+static int read_configuration(const struct emul *emul, const struct area *area, uint8_t *bytes)
 {
-	uint8_t value = 0;
-
-	adt7420_emul_get_reg(emul, ADT7420_REG_CONFIG, &value);
-	return value;
+	adt7420_emul_get_reg(emul, area->address, bytes);
+	return 0;
 }
+
+static const struct area configuration_area = {.address = ADT7420_REG_CONFIG, .length = 1};
+static const struct settings configuration = {
+	.areas = &configuration_area, .area_count = 1, .read = read_configuration};
 
 static int prepare(const struct emul *emul)
 {
@@ -63,7 +65,7 @@ static const struct scenario scenarios[] = {
 		.prepare = prepare,
 		.operate = temperature_fetch,
 		.value = temperature_value,
-		.state = configuration,
+		.state = &configuration,
 		.expected_micro = SECOND_TEMPERATURE,
 		.restores_state = false,
 		.check = check,
@@ -76,7 +78,7 @@ static const struct scenario scenarios[] = {
 		.prepare = prepare,
 		.operate = temperature_suspend,
 		.value = temperature_value,
-		.state = configuration,
+		.state = &configuration,
 		.expected_micro = FIRST_TEMPERATURE,
 		.restores_state = false,
 		.check = check,
@@ -88,7 +90,7 @@ static const struct scenario scenarios[] = {
 		.prepare = prepare_resume,
 		.operate = temperature_resume,
 		.value = temperature_value,
-		.state = configuration,
+		.state = &configuration,
 		.expected_micro = FIRST_TEMPERATURE,
 		.restores_state = true,
 		.check = check,

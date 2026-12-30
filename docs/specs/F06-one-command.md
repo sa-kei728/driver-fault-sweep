@@ -13,6 +13,7 @@ It fulfils REQ-034 to REQ-036 and REQ-047 in `docs/requirements.md`, and REQ-028
 [The interface of the command](../interfaces/command.md) describes the options and the exit codes. In addition:
 
 - The command builds each time. What did not change since the last build in the folder is not compiled again.
+- It makes [both builds](F02-sweep.md#behavior) at the same time, each in its own folder, and gives both to the tool.
 - It takes the options of the tool as they are, and hands them on. So a new option of the tool works here too.
 - A build that fails, or a missing Zephyr, ends with 2. With 1, a CI would blame the driver.
 - What the command says about the build goes to the error output. The output has only the results.

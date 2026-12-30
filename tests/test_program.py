@@ -9,51 +9,61 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from driver_fault_sweep.program import (
+    Area,
     Checked,
+    Content,
     Ending,
     Operated,
     ProgramError,
+    Reading,
     Retried,
     Run,
     Snapshot,
     Transfer,
     Unfinished,
+    ValueRun,
     in_units,
     parse,
     parse_value,
 )
 
-PREPARED = '@ {"event":"prepared","value_micro":20000000,"state":1}\n'
+PREPARED = '@ {"event":"prepared","value_micro":20000000,"data":"","state":[{"address":1,"bytes":"1b"}]}\n'
 TRANSFER = '@ {"event":"transfer","number":1,"address":73,"direction":"read","first_byte":-1,"length":2,"result":-5}\n'
-OPERATED = '@ {"event":"operated","result":-5,"duration_ms":30,"value_micro":20000000,"state":1}\n'
-RETRIED = '@ {"event":"retried","result":0,"state":3}\n'
-CHECKED = '@ {"event":"checked","result":0,"value_micro":40000000}\n'
+OPERATED = '@ {"event":"operated","result":-5,"duration_ms":30,"value_micro":20000000,"data":"","state":[{"address":1,"bytes":"1b"}]}\n'
+RETRIED = '@ {"event":"retried","result":0,"state":[]}\n'
+CHECKED = '@ {"event":"checked","result":0,"value_micro":40000000,"data":"","state":[]}\n'
+STATE = (Area(1, "1b"),)
 DOCUMENTS = ["docs/interfaces/program.md", "docs/ja/interfaces/program.md"]
 
 
 class Parse(unittest.TestCase):
     def test_reads_a_run_between_other_lines(self) -> None:
-        same = Snapshot(20_000_000, 1)
+        same = Snapshot(20_000_000, STATE)
         failed = (Transfer(1, 73, "read", None, 2, -5),)
-        run = Run(same, failed, Operated(-5, 30, same), Retried(0, 3), Checked(0, 40_000_000))
+        run = Run(same, failed, Operated(-5, 30, same), Retried(0, ()), Checked(0, Snapshot(40_000_000)))
         self.assertEqual(parse(f"a message\n{PREPARED}{TRANSFER}another\n{OPERATED}{RETRIED}{CHECKED}"), run)
 
     def test_reads_what_was_over_when_a_run_ended_early(self) -> None:
-        same = Snapshot(20_000_000, 1)
+        same = Snapshot(20_000_000, STATE)
         self.assertEqual(parse(""), Run())
         self.assertEqual(parse(PREPARED), Run(same))
         self.assertEqual(parse(PREPARED + OPERATED), Run(same, operated=Operated(-5, 30, same)))
 
     def test_leaves_out_the_place_that_zephyr_names_in_a_panic(self) -> None:
-        self.assertEqual(parse(f"{PREPARED}@ drivers/sensor/p3t1755.c:106\n"), Run(Snapshot(20_000_000, 1)))
+        self.assertEqual(parse(f"{PREPARED}@ drivers/sensor/p3t1755.c:106\n"), Run(Snapshot(20_000_000, STATE)))
 
     def test_refuses_events_in_a_wrong_order(self) -> None:
         for output in (TRANSFER + OPERATED, PREPARED + OPERATED + TRANSFER, PREPARED + CHECKED, OPERATED + OPERATED):
             with self.subTest(output=output), self.assertRaises(ProgramError):
                 parse(output)
 
+    def test_reads_the_bytes_of_a_memory(self) -> None:
+        was_set = '@ {"event":"value_set","value_micro":null,"data":"0aff"}\n'
+        read = '@ {"event":"value_read","result":0,"value_micro":null,"data":"0aff"}\n'
+        self.assertEqual(parse_value(was_set + read), ValueRun(Content(None, "0aff"), Reading(0, None, "0aff")))
+
     def test_does_not_mix_a_scenario_and_a_value(self) -> None:
-        value_set = '@ {"event":"value_set","value_micro":7}\n'
+        value_set = '@ {"event":"value_set","value_micro":7,"data":""}\n'
         with self.assertRaises(ProgramError):
             parse(value_set)
         with self.assertRaises(ProgramError):
@@ -75,7 +85,7 @@ class Document(unittest.TestCase):
     """The first column of each table names an option, an event, or a field."""
 
     def test_names_the_same_as_the_code(self) -> None:
-        main = (ROOT / "app/src/main.c").read_text(encoding="utf-8")
+        main = "".join((ROOT / f"app/src/{name}.c").read_text(encoding="utf-8") for name in ("main", "output"))
         options = {f"--{name}" for name in re.findall(r'\.option = "(\w+)"', main)}
         events = set(re.findall(r'\\"event\\":\\"(\w+)\\"', main))
         fields = set(re.findall(r'\\"(\w+)\\":', main)) - {"event"}

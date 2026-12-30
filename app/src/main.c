@@ -7,11 +7,12 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
-#include <zephyr/version.h>
 
 #include "cmdline.h"
 #include "i2c_fault.h"
+#include "memory.h"
 #include "nsi_main.h"
+#include "output.h"
 #include "posix_native_task.h"
 #include "scenario.h"
 
@@ -19,7 +20,7 @@
 /* What native_sim stores for a number that was not given. */
 #define NOT_GIVEN  INT32_MAX
 
-static const struct part *const parts[] = {&p3t1755_part, &adt7420_part, &sb_tsi_part};
+static const struct part *const parts[] = {&p3t1755_part, &adt7420_part, &sb_tsi_part, &mcp7940n_part};
 
 static char *scenario_name;
 static int fail_number;
@@ -46,7 +47,7 @@ static void add_options(void)
 		 .name = "number",
 		 .type = 'i',
 		 .dest = &value_number,
-		 .descript = "Read this value of the normal check, counted from 1"},
+		 .descript = "Try this value or range of the normal check, counted from 1"},
 		{.is_switch = true,
 		 .option = "detached",
 		 .type = 'b',
@@ -69,39 +70,6 @@ static void stop_for_usage(const char *problem)
 {
 	printk("%s\n", problem);
 	nsi_exit(EXIT_USAGE);
-}
-
-static void list_scenario(const struct scenario *scenario)
-{
-	printk("@ {\"event\":\"scenario\",\"name\":\"%s\",\"device\":\"%s\",\"expected_micro\":%lld,"
-	       "\"restores_state\":%s,\"checked_micro\":%lld}\n",
-	       scenario->name, scenario->emul->dev->name, scenario->expected_micro,
-	       scenario->restores_state ? "true" : "false", scenario->checked_micro);
-}
-
-static void list_check(const struct normal_check *check)
-{
-	printk("@ {\"event\":\"normal_check\",\"name\":\"%s\",\"device\":\"%s\",\"step_micro\":%lld,"
-	       "\"values_micro\":[",
-	       check->name, check->emul->dev->name, check->step_micro);
-	for (size_t i = 0; i < check->value_count; i++) {
-		printk("%s%lld", i == 0 ? "" : ",", check->values_micro[i]);
-	}
-	printk("]}\n");
-}
-
-static void list_parts(void)
-{
-	printk("@ {\"event\":\"built\",\"zephyr\":\"%s\",\"board\":\"%s\"}\n", KERNEL_VERSION_STRING,
-	       CONFIG_BOARD_TARGET);
-	for (size_t i = 0; i < ARRAY_SIZE(parts); i++) {
-		for (size_t j = 0; j < parts[i]->scenario_count; j++) {
-			list_scenario(&parts[i]->scenarios[j]);
-		}
-		for (size_t j = 0; j < parts[i]->check_count; j++) {
-			list_check(&parts[i]->checks[j]);
-		}
-	}
 }
 
 static const struct scenario *find_scenario(void)
@@ -128,23 +96,24 @@ static const struct normal_check *find_check(void)
 	return NULL;
 }
 
-static int64_t current_value(const struct scenario *scenario)
-{
-	int64_t micro;
-	int result = scenario->value(scenario->emul, &micro);
-
-	if (result != 0) {
-		posix_print_error_and_exit("The driver gives no value: %d\n", result);
-	}
-	return micro;
-}
-
 static void report_transfer(const struct i2c_fault_transfer *transfer)
 {
 	printk("@ {\"event\":\"transfer\",\"number\":%d,\"address\":%d,\"direction\":\"%s\",\"first_byte\":%d,"
 	       "\"length\":%u,\"result\":%d}\n",
 	       transfer->number, transfer->address, transfer->read ? "read" : "write", transfer->first_byte,
 	       transfer->length, transfer->result);
+}
+
+/* What the driver has given to the application, and what it has done to the device. */
+static void report_effect(const struct scenario *scenario)
+{
+	printk("\"value_micro\":");
+	output_value(scenario);
+	printk(",\"data\":");
+	output_data(scenario);
+	printk(",\"state\":");
+	output_state(scenario);
+	printk("}\n");
 }
 
 /* What an application does next. No transfer fails any more, so a driver that has recovered works here. */
@@ -154,11 +123,13 @@ static void go_on(const struct scenario *scenario, int operated)
 
 	if (scenario->restores_state && operated != 0) {
 		result = scenario->operate(scenario->emul);
-		printk("@ {\"event\":\"retried\",\"result\":%d,\"state\":%u}\n", result,
-		       scenario->state(scenario->emul));
+		printk("@ {\"event\":\"retried\",\"result\":%d,\"state\":", result);
+		output_state(scenario);
+		printk("}\n");
 	}
 	result = scenario->check(scenario->emul);
-	printk("@ {\"event\":\"checked\",\"result\":%d,\"value_micro\":%lld}\n", result, current_value(scenario));
+	printk("@ {\"event\":\"checked\",\"result\":%d,", result);
+	report_effect(scenario);
 }
 
 static void run_scenario(const struct scenario *scenario)
@@ -181,8 +152,8 @@ static void run_scenario(const struct scenario *scenario)
 	if (result != 0) {
 		posix_print_error_and_exit("The preparation of %s failed: %d\n", scenario->name, result);
 	}
-	printk("@ {\"event\":\"prepared\",\"value_micro\":%lld,\"state\":%u}\n", current_value(scenario),
-	       scenario->state(scenario->emul));
+	printk("@ {\"event\":\"prepared\",");
+	report_effect(scenario);
 
 	if (!detached) {
 		i2c_fault_attach(scenario->emul, fail_number == NOT_GIVEN ? I2C_FAULT_NONE : fail_number,
@@ -192,32 +163,56 @@ static void run_scenario(const struct scenario *scenario)
 	result = scenario->operate(scenario->emul);
 	duration = k_uptime_get() - started;
 	i2c_fault_detach(scenario->emul);
-	printk("@ {\"event\":\"operated\",\"result\":%d,\"duration_ms\":%lld,\"value_micro\":%lld,\"state\":%u}\n",
-	       result, duration, current_value(scenario), scenario->state(scenario->emul));
+	printk("@ {\"event\":\"operated\",\"result\":%d,\"duration_ms\":%lld,", result, duration);
+	report_effect(scenario);
 	go_on(scenario, result);
 }
 
-static void run_check(const struct normal_check *check)
+static void check_value(const struct normal_check *check, size_t index)
 {
-	int64_t micro;
-	int result;
+	int64_t micro = check->values_micro[index];
+	int result = check->set(check->emul, micro);
 
-	if (detached || fail_number != NOT_GIVEN) {
-		stop_for_usage("A normal check neither records nor fails transfers");
-	}
-	if (value_number < 1 || value_number > check->value_count) {
-		stop_for_usage("The normal check has no such value");
-	}
-
-	micro = check->values_micro[value_number - 1];
-	result = check->set(check->emul, micro);
 	if (result != 0) {
 		posix_print_error_and_exit("The emulator does not take the value: %d\n", result);
 	}
 	/* Before the driver runs, so that a driver that hangs or crashes differs from an emulator that refuses. */
-	printk("@ {\"event\":\"value_set\",\"value_micro\":%lld}\n", micro);
+	printk("@ {\"event\":\"value_set\",\"value_micro\":%lld,\"data\":\"\"}\n", micro);
 	result = check->read(check->emul, &micro);
-	printk("@ {\"event\":\"value_read\",\"result\":%d,\"value_micro\":%lld}\n", result, micro);
+	printk("@ {\"event\":\"value_read\",\"result\":%d,\"value_micro\":%lld,\"data\":\"\"}\n", result, micro);
+}
+
+static void check_range(const struct normal_check *check, const struct area *range)
+{
+	static uint8_t bytes[AREA_MAX];
+	int result = memory_prepare_range(check->emul, check->memory, range, bytes);
+
+	if (result != 0) {
+		posix_print_error_and_exit("The emulator does not take the bytes: %d\n", result);
+	}
+	printk("@ {\"event\":\"value_set\",\"value_micro\":null,\"data\":");
+	output_bytes(bytes, range->length);
+	printk("}\n");
+	result = memory_write_and_read(check->emul, check->memory, range, bytes);
+	printk("@ {\"event\":\"value_read\",\"result\":%d,\"value_micro\":null,\"data\":", result);
+	output_bytes(bytes, range->length);
+	printk("}\n");
+}
+
+static void run_check(const struct normal_check *check)
+{
+	if (detached || fail_number != NOT_GIVEN) {
+		stop_for_usage("A normal check neither records nor fails transfers");
+	}
+	/* A check has either values or ranges. */
+	if (value_number < 1 || value_number > check->value_count + check->range_count) {
+		stop_for_usage("The normal check has no such value");
+	}
+	if (check->memory == NULL) {
+		check_value(check, value_number - 1);
+	} else {
+		check_range(check, &check->ranges[value_number - 1]);
+	}
 }
 
 int main(void)
@@ -226,7 +221,7 @@ int main(void)
 	const struct normal_check *check;
 
 	if (list) {
-		list_parts();
+		output_list(parts, ARRAY_SIZE(parts));
 		nsi_exit(0);
 	}
 	if (scenario_name == NULL) {

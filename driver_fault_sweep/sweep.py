@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from driver_fault_sweep.program import Ending, Run, Scenario, Unfinished, parse, run
+from driver_fault_sweep.program import Ending, Run, Scenario, Snapshot, Unfinished, by_address, parse, run
 
 
 class Outcome(Enum):
@@ -72,20 +72,41 @@ def try_pair(program: Path, scenario: str, number: int) -> Pair:
     return Pair(scenario, number, Outcome.NOT_FAILED, pair.run, reason)
 
 
+def wrong_effect(after: Snapshot, value_micro: int | None, data: str) -> str:
+    """How the value or the data differs from what is right, or nothing. An operation that reads no data has none."""
+    if after.value_micro != value_micro:
+        return f"gave {after.value_micro}, not {value_micro}"
+    if data and after.data != data:
+        return f"gave the bytes {after.data}, not {data}"
+    return ""
+
+
+def wrong_operation(scenario: Scenario, after: Snapshot) -> str:
+    """How what the operation did differs from what is right, or nothing."""
+    actual = by_address(after.state)
+    for address, byte in by_address(scenario.expected_state).items():
+        if actual.get(address) != byte:
+            return f"left {in_hex(actual.get(address))} at the address 0x{address:02x}, not {in_hex(byte)}"
+    return wrong_effect(after, scenario.expected_micro, scenario.expected_data)
+
+
+def in_hex(byte: int | None) -> str:
+    return "nothing" if byte is None else f"0x{byte:02x}"
+
+
 def problem(baseline: Run, scenario: Scenario) -> str:
     """What is wrong with a run in which nothing failed, or nothing."""
     operated, checked = baseline.operated, baseline.checked
     if operated is None or checked is None:
         return "Without a fault, the program did not come to its end"
-    steps = (
-        ("operation", operated.result, operated.after.value_micro, scenario.expected_micro),
-        ("reading after it", checked.result, checked.value_micro, scenario.checked_micro),
-    )
-    for step, result, value, expected in steps:
-        if result:
-            return f"Without a fault, the {step} returned {result}"
-        if value != expected:
-            return f"Without a fault, the driver gave {value}, not {expected}, after the {step}"
+    if operated.result:
+        return f"Without a fault, the operation returned {operated.result}"
+    if wrong := wrong_operation(scenario, operated.after):
+        return f"Without a fault, the driver {wrong}, after the operation"
+    if checked.result != scenario.checked_result:
+        return f"Without a fault, the check after it returned {checked.result}, not {scenario.checked_result}"
+    if wrong := wrong_effect(checked.after, scenario.checked_micro, scenario.checked_data):
+        return f"Without a fault, the driver {wrong}, after the check"
     return ""
 
 

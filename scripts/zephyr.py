@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -104,20 +105,23 @@ def tool_tests(workspace: Path, output: Path) -> int:
 
 
 def sweep(workspace: Path, output: Path, options: Sequence[str]) -> int:
-    """Builds the program with the driver of Zephyr as it is, and gives it to the tool, with the options of the tool."""
+    """Builds the program with the drivers of Zephyr as they are, and gives it to the tool, with the options of the tool."""
     # Python looks only in the folder of this script by itself.
     sys.path.insert(0, str(ROOT))
     from driver_fault_sweep.__main__ import main as try_driver
-    from driver_fault_sweep.program import ProgramError, build
+    from driver_fault_sweep.program import FILLS, ProgramError, build
 
-    folder = output / "sweep"
-    print(f"Building in {folder}", file=sys.stderr)
+    def built(uninitialized: str) -> Path:
+        return build(output / f"sweep-{uninitialized}", environment(workspace), uninitialized)
+
+    print(f"Building in {output}, once for each way to fill uninitialized variables", file=sys.stderr)
     try:
-        program = build(folder, environment(workspace))
+        with ThreadPoolExecutor() as pool:
+            programs = list(pool.map(built, FILLS))
     except (ProgramError, OSError) as problem:
         print(problem, file=sys.stderr)
         return NOT_TESTED
-    return try_driver([str(program), *options])
+    return try_driver([*map(str, programs), *options])
 
 
 def main() -> int:

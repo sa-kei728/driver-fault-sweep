@@ -24,11 +24,7 @@ static int set_temperature(const struct emul *emul, int64_t micro)
 }
 
 /* The driver changes no setting of the device. */
-static uint32_t no_settings(const struct emul *emul)
-{
-	ARG_UNUSED(emul);
-	return 0;
-}
+static const struct settings no_settings = {.area_count = 0};
 
 static int prepare(const struct emul *emul)
 {
@@ -47,7 +43,7 @@ static const struct scenario scenarios[] = {
 		.prepare = prepare,
 		.operate = temperature_fetch,
 		.value = temperature_value,
-		.state = no_settings,
+		.state = &no_settings,
 		.expected_micro = SECOND,
 		.restores_state = false,
 		.check = check,

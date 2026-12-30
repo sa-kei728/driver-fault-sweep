@@ -1,4 +1,4 @@
-"""Tests the judgement with the unmodified drivers, and with the one of the P3T1755 broken on purpose.
+"""Tests the judgement with the unmodified drivers, and with those of the P3T1755 and the MCP7940N broken on purpose.
 
 These tests build programs for native_sim, so they need Ubuntu and Zephyr:
   python3 scripts/zephyr.py tool-tests
@@ -12,7 +12,7 @@ import time
 import unittest
 from pathlib import Path
 
-from programs import PATCHES, UNMODIFIED, operated, program
+from programs import PATCHES, UNMODIFIED, UNMODIFIED_PATTERN, operated, program
 
 from driver_fault_sweep.judgement import Item, Judged, Judgement, Verdict, judge, judge_values
 from driver_fault_sweep.normal import try_values
@@ -24,14 +24,24 @@ Name = tuple[str, int]
 ALL = {Item.ERROR_RETURN, Item.RECOVERY, Item.TIME}
 # The unmodified driver of the SB-TSI leaves a mixture of two values when the read of the fraction fails.
 MIXTURE: Name = ("SC-8", 2)
+# The one of the MCP7940N writes a byte that it never read. Which of the two shows depends on the build.
+SET_BIT: Name = ("SC-9", 1)
+KEEP_BIT: Name = ("SC-10", 1)
+GARBAGE = {Item.ERROR_RETURN, Item.RECOVERY, Item.REMAINING_VALUE}
+KNOWN: dict[str, dict[Name, set[Item]]] = {
+    UNMODIFIED: {MIXTURE: {Item.REMAINING_VALUE}, KEEP_BIT: GARBAGE},
+    UNMODIFIED_PATTERN: {MIXTURE: {Item.REMAINING_VALUE}, SET_BIT: GARBAGE},
+}
 # The pairs in which the read of the temperature fails, and the one in which a one-shot reading cannot start.
 READS: tuple[Name, ...] = (("SC-1", 1), ("SC-2", 2))
 START: Name = ("SC-2", 1)
 # The pairs in which the resume fails: the read of the configuration, and its write.
 RESUMES: tuple[Name, ...] = (("SC-4", 1), ("SC-4", 2))
-# The normal check of the P3T1755, and its values below 0 in millionths.
-NORMAL = "NC-1"
-BELOW_ZERO = {-128_000_000, -10_500_000}
+# The pairs in which the write of one of 4 bytes fails.
+WRITES: tuple[Name, ...] = (("SC-11", 1), ("SC-11", 2), ("SC-11", 3), ("SC-11", 4))
+# The values of the normal check of the P3T1755 below 0, and the pairs with the last byte of the memory.
+BELOW_ZERO = {("NC-1", "value -128"), ("NC-1", "value -10.5")}
+LAST_BYTE = {("NC-4", "1 byte at the offset 63"), ("NC-4", "64 bytes at the offset 0")}
 
 
 @functools.cache
@@ -41,12 +51,12 @@ def judged(broken_driver: str = UNMODIFIED) -> dict[Name, Judged]:
     return {(judged.pair.scenario, judged.pair.number): judged for judged in pairs}
 
 
-def failures(broken_driver: str = UNMODIFIED) -> dict[Name, set[Item]]:
-    """The items that failed, without the pairs that passed, and without the driver of the SB-TSI: it is never broken."""
+def failures(broken_driver: str) -> dict[Name, set[Item]]:
+    """The items that failed, without the pairs that passed, and without those that fail in the unmodified drivers."""
     found = {
         name: {item for item, judgement in pair.judgements.items() if judgement.verdict is Verdict.FAILED}
         for name, pair in judged(broken_driver).items()
-        if name[0] != MIXTURE[0]
+        if name not in KNOWN[UNMODIFIED]
     }
     return {name: items for name, items in found.items() if items}
 
@@ -56,14 +66,14 @@ def reason(broken_driver: str, name: Name, item: Item) -> str:
 
 
 @functools.cache
-def values(broken_driver: str = UNMODIFIED) -> dict[tuple[str, int], Judgement | None]:
+def values(broken_driver: str) -> dict[tuple[str, str], Judgement | None]:
     """The judgement of each value of each normal check."""
     checks = listing(program(broken_driver)).normal_checks
     pairs = judge_values(checks, try_values(program(broken_driver), checks))
-    return {(value.pair.check, value.pair.value_micro): value.judgement for value in pairs}
+    return {(value.pair.check, value.pair.tried()): value.judgement for value in pairs}
 
 
-def value_failures(broken_driver: str) -> dict[tuple[str, int], str]:
+def value_failures(broken_driver: str) -> dict[tuple[str, str], str]:
     """The reasons of the values that failed."""
     return {
         name: judgement.reason
@@ -85,15 +95,33 @@ def running(program: Path) -> list[str]:
 
 
 class UnmodifiedDriver(unittest.TestCase):
-    # Covers: F03-15, F07-2
-    def test_passes_everything_except_one_problem_of_the_sb_tsi(self) -> None:
-        self.assertEqual(len(judged()), 12)
-        for name, pair in judged().items():
+    # Covers: F02-9, F03-15, F07-2
+    def test_passes_everything_except_the_known_problems(self) -> None:
+        for build, known in KNOWN.items():
+            self.assertEqual(len(judged(build)), 24)
+            for name, pair in judged(build).items():
+                with self.subTest(build=build, pair=name):
+                    expected = {
+                        item: Verdict.FAILED if item in known.get(name, set()) else Verdict.PASSED for item in Item
+                    }
+                    self.assertEqual({item: found.verdict for item, found in pair.judgements.items()}, expected)
+
+    # Covers: F03-17
+    def test_a_register_with_a_byte_that_was_never_read_fails_the_remaining_value(self) -> None:
+        for build, name, left in (
+            (UNMODIFIED_PATTERN, SET_BIT, "0xee at the address 0x03, neither 0x1b from before nor 0x0b"),
+            (UNMODIFIED, KEEP_BIT, "0x08 at the address 0x03, neither 0x03 from before nor 0x0b"),
+        ):
             with self.subTest(pair=name):
-                expected = dict.fromkeys(Item, Verdict.PASSED)
-                if name == MIXTURE:
-                    expected[Item.REMAINING_VALUE] = Verdict.FAILED
-                self.assertEqual({item: found.verdict for item, found in pair.judgements.items()}, expected)
+                self.assertIn(left, reason(build, name, Item.REMAINING_VALUE))
+
+    # Covers: F03-18
+    def test_new_bytes_next_to_old_ones_pass_the_remaining_value(self) -> None:
+        pair = judged()["SC-11", 3]
+        baseline = judged()["SC-11", 4]
+        self.assertIs(pair.judgements[Item.REMAINING_VALUE].verdict, Verdict.PASSED)
+        # One byte less than when only the last write fails.
+        self.assertNotEqual(operated(pair.pair.run).after.state, operated(baseline.pair.run).after.state)
 
     # Covers: F03-15
     def test_a_mixture_of_two_values_fails_the_remaining_value(self) -> None:
@@ -107,10 +135,11 @@ class UnmodifiedDriver(unittest.TestCase):
         self.assertIn("left the value 20", reason(UNMODIFIED, ("SC-5", 1), Item.REMAINING_VALUE))
 
     def test_reads_each_value_without_a_fault(self) -> None:
-        self.assertEqual(len(values()), 13)
-        for name, judgement in values().items():
-            with self.subTest(value=name):
-                self.assertIs(judgement and judgement.verdict, Verdict.PASSED)
+        for build in KNOWN:
+            self.assertEqual(len(values(build)), 17)
+            for name, judgement in values(build).items():
+                with self.subTest(build=build, value=name):
+                    self.assertIs(judgement and judgement.verdict, Verdict.PASSED)
 
     # Covers: F07-3
     def test_returns_the_same_as_in_the_handwritten_tests(self) -> None:
@@ -140,7 +169,9 @@ class BrokenDriver(unittest.TestCase):
     # Covers: F03-4
     def test_that_loses_the_configuration_fails_the_recovery(self) -> None:
         self.assertEqual(failures("ignores_resume_error"), {RESUMES[1]: {Item.ERROR_RETURN, Item.RECOVERY}})
-        self.assertIn("left the state 0, not 1", reason("ignores_resume_error", RESUMES[1], Item.RECOVERY))
+        self.assertIn(
+            "left 0x00 at the address 0x01, not 0x01", reason("ignores_resume_error", RESUMES[1], Item.RECOVERY)
+        )
 
     # Covers: F03-14
     def test_that_returns_an_error_from_a_second_resume_fails_the_recovery(self) -> None:
@@ -148,6 +179,11 @@ class BrokenDriver(unittest.TestCase):
         for name in RESUMES:
             with self.subTest(pair=name):
                 self.assertIn("done again, returned -5", reason("keeps_resume_error", name, Item.RECOVERY))
+
+    # Covers: F03-19
+    def test_that_writes_nothing_after_a_failure_fails_the_recovery(self) -> None:
+        self.assertEqual(failures("stops_writing"), {name: {Item.RECOVERY} for name in WRITES})
+        self.assertIn("The check after the operation gave the bytes", reason("stops_writing", WRITES[0], Item.RECOVERY))
 
     # Covers: F03-5
     def test_that_waits_fails_the_time(self) -> None:
@@ -184,7 +220,7 @@ class BrokenDriver(unittest.TestCase):
     # Covers: F03-21
     def test_that_returns_an_error_without_a_fault_fails_the_normal_check(self) -> None:
         found = value_failures("refuses_negative")
-        self.assertEqual(set(found), {(NORMAL, value) for value in BELOW_ZERO})
+        self.assertEqual(set(found), BELOW_ZERO)
         for reason in found.values():
             self.assertIn("returned -5", reason)
         self.assertEqual(failures("refuses_negative"), {})
@@ -192,9 +228,14 @@ class BrokenDriver(unittest.TestCase):
     # Covers: F03-22
     def test_that_gives_another_value_without_a_fault_fails_the_normal_check(self) -> None:
         found = value_failures("drops_sign")
-        self.assertEqual(set(found), {(NORMAL, value) for value in BELOW_ZERO})
-        self.assertIn("gave 10.5, not -10.5", found[NORMAL, -10_500_000])
+        self.assertEqual(set(found), BELOW_ZERO)
+        self.assertIn("gave 10.5, not -10.5", found["NC-1", "value -10.5"])
         self.assertEqual(failures("drops_sign"), {})
+
+    # Covers: F03-24
+    def test_that_skips_the_last_byte_fails_the_normal_checks_with_that_byte(self) -> None:
+        self.assertEqual(set(value_failures("skips_last_byte")), LAST_BYTE)
+        self.assertEqual(failures("skips_last_byte"), {})
 
     # Covers: F07-1
     def test_there_is_one_for_each_item_alone(self) -> None:

@@ -12,7 +12,7 @@ SENSOR, OTHER = Device("sensor@48", 0x48), Device("other@50", 0x50)
 
 
 def listing(*scenarios: Scenario) -> Listing:
-    return Listing("1.2.3", "a board", scenarios)
+    return Listing("1.2.3", "a board", "zero", scenarios)
 
 
 class Check(unittest.TestCase):

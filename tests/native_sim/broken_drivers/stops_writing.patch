@@ -1,0 +1,28 @@
+After one failed write, the driver writes nothing more, and returns success.
+--- a/drivers/bbram/bbram_microchip_mcp7940n.c
++++ b/drivers/bbram/bbram_microchip_mcp7940n.c
+@@ -181,6 +181,7 @@
+ static int microchip_mcp7940n_bbram_write(const struct device *dev, size_t offset, size_t size,
+ 					  const uint8_t *buffer)
+ {
++	static bool broken;
+ 	const struct microchip_mcp7940n_bbram_config *config = dev->config;
+ 	struct microchip_mcp7940n_bbram_data *data = dev->data;
+ 	size_t i = 0;
+@@ -195,11 +196,16 @@
+ 	while (i < size) {
+ 		LOG_DBG("Write 0x%x to 0x%x", buffer[i],
+ 			(MICROCHIP_MCP7940N_SRAM_OFFSET + offset + i));
++		if (broken) {
++			++i;
++			continue;
++		}
+ 		rc = i2c_reg_write_byte_dt(&config->i2c,
+ 					   (MICROCHIP_MCP7940N_SRAM_OFFSET + offset + i),
+ 					   buffer[i]);
+ 
+ 		if (rc != 0) {
++			broken = true;
+ 			goto finish;
+ 		}
+ 

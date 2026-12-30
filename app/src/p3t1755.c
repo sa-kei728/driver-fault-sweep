@@ -4,6 +4,7 @@
 
 #include <zephyr/sys/util.h>
 
+#include "p3t1755.h"
 #include "p3t1755_emul.h"
 #include "scenario.h"
 #include "temperature.h"
@@ -23,10 +24,16 @@ static int set_temperature(const struct emul *emul, int64_t micro)
 	return 0;
 }
 
-static uint32_t configuration(const struct emul *emul)
+static int read_configuration(const struct emul *emul, const struct area *area, uint8_t *bytes)
 {
-	return p3t1755_emul_get_config(emul);
+	ARG_UNUSED(area);
+	bytes[0] = p3t1755_emul_get_config(emul);
+	return 0;
 }
+
+static const struct area configuration_area = {.address = P3T1755_CONFIG_REG, .length = 1};
+static const struct settings configuration = {
+	.areas = &configuration_area, .area_count = 1, .read = read_configuration};
 
 static int prepare(const struct emul *emul)
 {
@@ -57,14 +64,14 @@ static int check(const struct emul *emul)
 #define READ(_name, _alias)                                                                                            \
 	{                                                                                                              \
 		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .prepare = prepare,                              \
-		.operate = temperature_fetch, .value = temperature_value, .state = configuration,                      \
+		.operate = temperature_fetch, .value = temperature_value, .state = &configuration,                     \
 		.expected_micro = SECOND_TEMPERATURE, .restores_state = false, .check = check,                         \
 		.checked_micro = THIRD_TEMPERATURE,                                                                    \
 	}
 #define RESUME(_name, _alias)                                                                                          \
 	{                                                                                                              \
 		.name = _name, .emul = EMUL_DT_GET(DT_ALIAS(_alias)), .prepare = prepare_resume,                       \
-		.operate = temperature_resume, .value = temperature_value, .state = configuration,                     \
+		.operate = temperature_resume, .value = temperature_value, .state = &configuration,                    \
 		.expected_micro = FIRST_TEMPERATURE, .restores_state = true, .check = check,                           \
 		.checked_micro = THIRD_TEMPERATURE,                                                                    \
 	}

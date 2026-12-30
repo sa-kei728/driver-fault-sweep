@@ -13,7 +13,7 @@ from pathlib import Path
 
 from programs import operated, program
 
-from driver_fault_sweep.program import ProgramError, Transfer, run, run_value
+from driver_fault_sweep.program import ProgramError, Transfer, listing, run, run_value
 
 ONESHOT = 0x49
 CONFIGURATION = 0x01
@@ -57,8 +57,8 @@ class FaultInjection(unittest.TestCase):
 
     # Covers: F01-4
     def test_the_source_of_zephyr_stays_unchanged(self) -> None:
-        for scenario in ("SC-1", "SC-2", "SC-3", "SC-4", "SC-5", "SC-6", "SC-7"):
-            run(self.program, scenario, fail=1)
+        for scenario in listing(self.program).scenarios:
+            run(self.program, scenario.name, fail=1)
         status = ["git", "-C", os.environ["ZEPHYR_BASE"], "status", "--porcelain"]
         self.assertEqual(subprocess.run(status, check=True, capture_output=True, text=True).stdout, "")
 

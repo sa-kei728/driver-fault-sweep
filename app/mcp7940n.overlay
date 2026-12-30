@@ -1,0 +1,7 @@
+/* Zephyr has a devicetree for this device only in its own tests. No other device here uses the address. */
+&i2c0 {
+	mcp7940n: mcp7940n@6f {
+		compatible = "microchip,mcp7940n";
+		reg = <0x6f>;
+	};
+};

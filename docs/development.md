@@ -2,7 +2,7 @@
 
 [日本語](ja/development.md)
 
-How to prepare Zephyr, try its drivers of the P3T1755, the ADT7420, and the SB-TSI, and run its handwritten tests of the P3T1755 driver and the tests of this tool. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
+How to prepare Zephyr, try its drivers of the P3T1755, the ADT7420, the SB-TSI, and the memory of the MCP7940N, and run its handwritten tests of the P3T1755 driver and the tests of this tool. No board and no Zephyr SDK are needed: the compiler of Ubuntu builds the tests, and they run as a normal program (`native_sim/native/64`).
 
 ## Prepare
 

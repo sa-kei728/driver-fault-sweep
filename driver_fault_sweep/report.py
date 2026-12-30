@@ -1,43 +1,40 @@
-"""Shows what came out of a sweep and of the normal checks: as a table, as JSON, and as an exit code.
+"""Shows what came out of a sweep and of the normal checks: as a table, and as an exit code.
 
-docs/interfaces/command.md describes all three. Nothing here judges the driver.
+docs/interfaces/command.md describes both. The JSON is in record.py. Nothing here judges the driver.
 """
 
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Iterator
-from dataclasses import asdict, dataclass
-from enum import Enum
-from typing import Any
+from dataclasses import dataclass
 
 from driver_fault_sweep.devices import Device
 from driver_fault_sweep.failure_lists import Listed
-from driver_fault_sweep.judgement import Item, Judged, JudgedValue, Judgement, Verdict
-from driver_fault_sweep.program import Listing, describe, in_units
+from driver_fault_sweep.judgement import Item, Judged, JudgedValue, Verdict
+from driver_fault_sweep.program import Listing, describe
 from driver_fault_sweep.sweep import Result, Status
+from driver_fault_sweep.trials import (
+    VERDICT_FROM_WORST,
+    Overall,
+    Trial,
+    grouped,
+    in_all,
+    merged,
+    not_passed_in,
+    overall,
+)
 
 EXIT_PASSED = 0
 EXIT_FAILED = 1
 EXIT_NOT_TESTED = 2
 
 ITEM_HEAD = tuple(item.value.capitalize() for item in Item)
-HEAD = ("Scenario", "k", "Failed transfer", "Returned", *ITEM_HEAD, "Normal", "Reason")
+HEAD = ("Scenario", "k", "Failed transfer", "Returned", *ITEM_HEAD, "Normal", "Failed in", "Reason")
 DEVICE_HEAD = ("Device", "Address", "Scenarios", "Normal checks")
 PART_HEAD = ("Part", "Failed transfers", "Normal checks")
 NOTHING = "-"
 NOT_SUPPORTED = "not supported"
-
-
-class Overall(Enum):
-    """All judgements of one pair in one word."""
-
-    PASSED = "passed"
-    FAILED = "failed"
-    # The transfer never came, so the pair says nothing about the driver.
-    TEST_ERROR = "test error"
-    # The emulator did not take the value of a normal check, so this says nothing about the driver either.
-    NOT_READY = "not ready"
 
 
 @dataclass(frozen=True)
@@ -51,19 +48,30 @@ class KnownProblems:
 
 @dataclass(frozen=True)
 class Report:
-    """What was tried, with the judgements of all pairs, and all devices, tried or not."""
+    """What was tried in each build, with the judgements of all pairs, and all devices, tried or not."""
 
+    # The builds have the same one, except for how they fill uninitialized variables.
     listing: Listing
     devices: tuple[Device, ...]
-    results: tuple[Result, ...]
-    judged: tuple[Judged, ...]
+    trials: tuple[Trial, ...]
     exemptions: tuple[Listed, ...] = ()
-    values: tuple[JudgedValue, ...] = ()
     # Without a list, each failure counts.
     known: tuple[Listed, ...] | None = None
 
-    def pairs(self, scenario: str) -> tuple[Judged, ...]:
-        return tuple(judged for judged in self.judged if judged.pair.scenario == scenario)
+    def builds(self) -> list[str]:
+        return [trial.uninitialized for trial in self.trials]
+
+    def results(self) -> dict[str, dict[str, Result]]:
+        """Each scenario in each build."""
+        return grouped(self.trials, lambda trial: trial.results, lambda result: result.scenario)
+
+    def pairs(self) -> dict[tuple[str, int], dict[str, Judged]]:
+        """Each failed transfer in each build."""
+        return grouped(self.trials, lambda trial: trial.judged, lambda one: (one.pair.scenario, one.pair.number))
+
+    def values(self) -> dict[tuple[str, int], dict[str, JudgedValue]]:
+        """Each pair of the normal checks in each build."""
+        return grouped(self.trials, lambda trial: trial.values, lambda one: (one.pair.check, one.pair.number))
 
     def scenarios_of(self, device: Device) -> list[str]:
         """All scenarios that there are, also when only one of them was tried."""
@@ -74,45 +82,44 @@ class Report:
 
     def devices_tried(self) -> dict[str, str]:
         """The device of each scenario and each normal check that was tried."""
-        tried = {result.scenario for result in self.results} | {value.pair.check for value in self.values}
+        tried = {*self.results(), *(check for check, _ in self.values())}
         return {one.name: one.device for one in self.listing.everything() if one.name in tried}
+
+    def with_verdict(self, verdict: Verdict) -> dict[tuple[str, int, Item], dict[str, str]]:
+        """The judgements with this verdict, with the reason in each build that has it."""
+        found: dict[tuple[str, int, Item], dict[str, str]] = {}
+        for pair, builds in self.pairs().items():
+            for build, judged in builds.items():
+                for item, judgement in judged.judgements.items():
+                    if judgement.verdict is verdict:
+                        found.setdefault((*pair, item), {})[build] = judgement.reason
+        return found
 
     def exemptions_used(self) -> dict[Listed, bool]:
         """Whether each exemption had a failure to exempt. Those of pairs that were not tried are left out."""
-        tried = {(judged.pair.scenario, judged.pair.number): judged.judgements for judged in self.judged}
-        used = {}
-        for exemption in self.exemptions:
-            judgements = tried.get((exemption.scenario, exemption.number))
-            if judgements is not None:
-                found = judgements.get(exemption.item)
-                used[exemption] = found is not None and found.verdict is Verdict.EXEMPT
-        return used
-
-    def failures(self) -> dict[tuple[str, int, Item], str]:
+        tried, exempt = self.pairs(), self.with_verdict(Verdict.EXEMPT)
         return {
-            (judged.pair.scenario, judged.pair.number, item): judgement.reason
-            for judged in self.judged
-            for item, judgement in judged.judgements.items()
-            if judgement.verdict is Verdict.FAILED
+            one: (one.scenario, one.number, one.item) in exempt
+            for one in self.exemptions
+            if (one.scenario, one.number) in tried
         }
 
     def known_problems(self) -> KnownProblems | None:
         if self.known is None:
             return None
-        failures = self.failures()
-        tried = {(judged.pair.scenario, judged.pair.number) for judged in self.judged}
+        tried, failures = self.pairs(), self.with_verdict(Verdict.FAILED)
         known = {(one.scenario, one.number, one.item): one for one in self.known if (one.scenario, one.number) in tried}
         new = [
-            f"{scenario}, k={number}, {item.value}: {first_line(reason)}"
-            for (scenario, number, item), reason in failures.items()
+            f"{scenario}, k={number}, {item.value}, in {', '.join(reasons)}: {merged_lines(reasons)}"
+            for (scenario, number, item), reasons in failures.items()
             if (scenario, number, item) not in known
         ]
         # The list has no place for them, because an unmodified driver has to read right without a fault.
-        new += [
-            f"{value.pair.check}, value {in_units(value.pair.value_micro)}: {first_line(value.judgement.reason)}"
-            for value in self.values
-            if value.judgement and value.judgement.verdict is Verdict.FAILED
-        ]
+        for (check, _), builds in self.values().items():
+            reasons = {name: value_reason(value) for name, value in builds.items() if overall(value) is Overall.FAILED}
+            if reasons:
+                tried_value = next(iter(builds.values())).pair.tried()
+                new.append(f"{check}, {tried_value}, in {', '.join(reasons)}: {merged_lines(reasons)}")
         return KnownProblems(
             tuple(one for key, one in known.items() if key in failures),
             tuple(one for key, one in known.items() if key not in failures),
@@ -120,31 +127,24 @@ class Report:
         )
 
 
-def overall(judged: Judged) -> Overall:
-    if not judged.judgements:
-        return Overall.TEST_ERROR
-    verdicts = {judgement.verdict for judgement in judged.judgements.values()}
-    return Overall.PASSED if verdicts <= {Verdict.PASSED, Verdict.EXEMPT} else Overall.FAILED
-
-
-def overall_value(value: JudgedValue) -> Overall:
-    if value.judgement is None:
-        return Overall.NOT_READY
-    return Overall.PASSED if value.judgement.verdict is Verdict.PASSED else Overall.FAILED
-
-
 def exit_code(report: Report) -> int:
     """What could not be tested counts more than what failed. Nothing to try at all is not a success either.
 
     With a list of the known problems, a difference to it counts, and not a failure.
     """
-    found = {*map(overall, report.judged), *map(overall_value, report.values)}
-    not_ready = any(result.status is Status.NOT_READY for result in report.results)
-    if not_ready or not found or found & {Overall.TEST_ERROR, Overall.NOT_READY}:
+    found = {*map(in_all, report.pairs().values()), *map(in_all, report.values().values())}
+    if not_ready(report) or not found or found & {Overall.TEST_ERROR, Overall.NOT_READY}:
         return EXIT_NOT_TESTED
     if known := report.known_problems():
         return EXIT_FAILED if known.not_found or known.new else EXIT_PASSED
     return EXIT_FAILED if Overall.FAILED in found else EXIT_PASSED
+
+
+def not_ready(report: Report) -> int:
+    """How many scenarios some build could not get ready."""
+    return sum(
+        any(result.status is Status.NOT_READY for result in builds.values()) for builds in report.results().values()
+    )
 
 
 def first_line(text: str) -> str:
@@ -152,55 +152,91 @@ def first_line(text: str) -> str:
     return text.partition("\n")[0]
 
 
-def shown(verdict: Verdict) -> str:
-    """A failure has to catch the eye."""
-    text: str = verdict.value
-    return text.upper() if verdict is Verdict.FAILED else text
+def merged_lines(texts: dict[str, str]) -> str:
+    return merged({name: first_line(text) for name, text in texts.items()})
+
+
+def shown(verdicts: Iterable[Verdict]) -> str:
+    """The worst one. A failure has to catch the eye."""
+    worst = min(verdicts, key=VERDICT_FROM_WORST.index, default=None)
+    if worst is None:
+        return NOTHING
+    text: str = worst.value
+    return text.upper() if worst is Verdict.FAILED else text
 
 
 def why(judged: Judged) -> str:
     """The reasons of what failed. How the program ended can be a part of several, and is there once."""
+    if overall(judged) is Overall.TEST_ERROR:
+        return first_line(judged.pair.reason)
     reasons = [judgement.reason for judgement in judged.judgements.values() if judgement.verdict is Verdict.FAILED]
     return ". ".join(dict.fromkeys(sentence for reason in reasons for sentence in reason.split(". ")))
 
 
-def pair_row(judged: Judged) -> tuple[str, ...]:
+def value_reason(value: JudgedValue) -> str:
+    if value.judgement is None:
+        return first_line(value.pair.reason)
+    return value.judgement.reason if value.judgement.verdict is Verdict.FAILED else ""
+
+
+def failed_transfer(judged: Judged) -> str:
     pair = judged.pair
-    start = (pair.scenario, str(pair.number))
-    returned = str(pair.run.operated.result) if pair.run.operated else NOTHING
-    if overall(judged) is Overall.TEST_ERROR:
-        return (
-            *start,
-            Overall.TEST_ERROR.value.upper(),
-            returned,
-            *[NOTHING] * (len(Item) + 1),
-            first_line(pair.reason),
-        )
-    failed = next(transfer for transfer in pair.run.transfers if transfer.number == pair.number)
-    verdicts = [shown(judged.judgements[item].verdict) for item in Item]
-    return (*start, describe(failed), returned, *verdicts, NOTHING, why(judged))
+    return next((describe(transfer) for transfer in pair.run.transfers if transfer.number == pair.number), "")
 
 
-def value_row(value: JudgedValue) -> tuple[str, ...]:
-    pair, judgement = value.pair, value.judgement
-    start = (pair.check, NOTHING, f"none, value {in_units(pair.value_micro)}")
-    returned = str(pair.run.read.result) if pair.run.read else NOTHING
-    verdict = shown(judgement.verdict) if judgement else Overall.NOT_READY.value.upper()
-    reason = first_line(pair.reason) if judgement is None else ""
-    if judgement and judgement.verdict is Verdict.FAILED:
-        reason = judgement.reason
-    return (*start, returned, *[NOTHING] * len(Item), verdict, reason)
+def pair_row(builds: dict[str, Judged]) -> tuple[str, ...]:
+    pair = next(iter(builds.values())).pair
+    returned = {name: str(one.pair.run.operated.result) for name, one in builds.items() if one.pair.run.operated}
+    untested = in_all(builds) is Overall.TEST_ERROR
+    return (
+        pair.scenario,
+        str(pair.number),
+        Overall.TEST_ERROR.value.upper()
+        if untested
+        else merged({name: failed_transfer(one) for name, one in builds.items()}),
+        merged(returned) or NOTHING,
+        *(shown(one.judgements[item].verdict for one in builds.values() if item in one.judgements) for item in Item),
+        NOTHING,
+        ", ".join(not_passed_in(builds)) or NOTHING,
+        merged({name: why(one) for name, one in builds.items()}),
+    )
+
+
+def value_row(builds: dict[str, JudgedValue]) -> tuple[str, ...]:
+    pair = next(iter(builds.values())).pair
+    returned = {name: str(one.pair.run.read.result) for name, one in builds.items() if one.pair.run.read}
+    untested = in_all(builds) is Overall.NOT_READY
+    return (
+        pair.check,
+        NOTHING,
+        f"none, {pair.tried()}",
+        merged(returned) or NOTHING,
+        *[NOTHING] * len(Item),
+        Overall.NOT_READY.value.upper()
+        if untested
+        else shown(one.judgement.verdict for one in builds.values() if one.judgement),
+        ", ".join(not_passed_in(builds)) or NOTHING,
+        merged({name: value_reason(one) for name, one in builds.items()}),
+    )
+
+
+def status_rows(scenario: str, builds: dict[str, Result]) -> Iterator[tuple[str, ...]]:
+    """Why there are no pairs of a scenario, at least in some build."""
+    for status in (Status.NOT_READY, Status.NOTHING_TO_FAIL):
+        reasons = {name: result.reason for name, result in builds.items() if result.status is status}
+        if reasons:
+            failed = status is Status.NOT_READY
+            text = status.value.upper() if failed else status.value
+            where = ", ".join(reasons) if failed else NOTHING
+            yield (scenario, NOTHING, text, *[NOTHING] * (2 + len(Item)), where, merged_lines(reasons))
 
 
 def rows(report: Report) -> Iterator[tuple[str, ...]]:
-    for result in report.results:
-        if result.status is Status.SWEPT:
-            yield from map(pair_row, report.pairs(result.scenario))
-        else:
-            status = result.status.value
-            text = status.upper() if result.status is Status.NOT_READY else status
-            yield (result.scenario, NOTHING, text, *[NOTHING] * (2 + len(Item)), first_line(result.reason))
-    yield from map(value_row, report.values)
+    pairs = report.pairs()
+    for scenario, builds in report.results().items():
+        yield from (pair_row(pairs[key]) for key in sorted(pairs) if key[0] == scenario)
+        yield from status_rows(scenario, builds)
+    yield from map(value_row, report.values().values())
 
 
 def device_rows(report: Report) -> Iterator[tuple[str, ...]]:
@@ -218,8 +254,8 @@ def part_rows(report: Report) -> Iterator[tuple[str, ...]]:
     """The same part can be there at several addresses, and counts once."""
     parts = {name: device.partition("@")[0] for name, device in report.devices_tried().items()}
     for part in dict.fromkeys(parts.values()):
-        pairs = [overall(judged) for judged in report.judged if parts[judged.pair.scenario] == part]
-        values = [overall_value(value) for value in report.values if parts[value.pair.check] == part]
+        pairs = [in_all(builds) for (name, _), builds in report.pairs().items() if parts[name] == part]
+        values = [in_all(builds) for (name, _), builds in report.values().items() if parts[name] == part]
         yield (part, passed_of(pairs), passed_of(values))
 
 
@@ -254,15 +290,14 @@ def list_lines(report: Report) -> Iterator[str]:
 
 def summary(report: Report) -> tuple[str, str]:
     """The two are apart, because a normal check that passed says nothing about errors."""
-    pairs = Counter(map(overall, report.judged))
-    values = Counter(map(overall_value, report.values))
-    not_ready = sum(result.status is Status.NOT_READY for result in report.results)
+    pairs = Counter(map(in_all, report.pairs().values()))
+    values = Counter(map(in_all, report.values().values()))
     swept = (
-        f"Pairs with a failed transfer: {len(report.judged)}, of which {pairs[Overall.PASSED]} passed, "
-        f"{pairs[Overall.FAILED]} failed, {pairs[Overall.TEST_ERROR]} test errors. Scenarios not ready: {not_ready}"
+        f"Pairs with a failed transfer: {sum(pairs.values())}, of which {pairs[Overall.PASSED]} passed, "
+        f"{pairs[Overall.FAILED]} failed, {pairs[Overall.TEST_ERROR]} test errors. Scenarios not ready: {not_ready(report)}"
     )
     checked = (
-        f"Pairs of normal checks: {len(report.values)}, of which {values[Overall.PASSED]} passed, "
+        f"Pairs of normal checks: {sum(values.values())}, of which {values[Overall.PASSED]} passed, "
         f"{values[Overall.FAILED]} failed, {values[Overall.NOT_READY]} not ready"
     )
     return swept, checked
@@ -271,90 +306,9 @@ def summary(report: Report) -> tuple[str, str]:
 def table(report: Report) -> str:
     listing = report.listing
     tried = ", ".join(sorted(set(report.devices_tried().values())))
-    title = f"{tried} on {listing.board}, Zephyr {listing.zephyr}"
+    title = (
+        f"{tried} on {listing.board}, Zephyr {listing.zephyr}, uninitialized variables: {', '.join(report.builds())}"
+    )
     tables = ((DEVICE_HEAD, *device_rows(report)), (HEAD, *rows(report)), (PART_HEAD, *part_rows(report)))
     lines = (line for one in tables for line in ("", *aligned(one)))
     return "\n".join((title, *lines, "", *summary(report), *list_lines(report)))
-
-
-def judgement_as_json(judgement: Judgement) -> dict[str, str]:
-    return {"verdict": judgement.verdict.value, "reason": judgement.reason}
-
-
-def pair_as_json(judged: Judged) -> dict[str, Any]:
-    pair = judged.pair
-    return {
-        "number": pair.number,
-        "verdict": overall(judged).value,
-        "judgements": {item.name.lower(): judgement_as_json(found) for item, found in judged.judgements.items()},
-        "value_is_right": judged.value_is_right,
-        "outcome": pair.outcome.value,
-        "reason": pair.reason,
-        "run": asdict(pair.run),
-    }
-
-
-def value_as_json(value: JudgedValue) -> dict[str, Any]:
-    pair = value.pair
-    return {
-        "number": pair.number,
-        "value_micro": pair.value_micro,
-        "verdict": overall_value(value).value,
-        "judgement": judgement_as_json(value.judgement) if value.judgement else None,
-        "outcome": pair.outcome.value,
-        "reason": pair.reason,
-        "run": asdict(pair.run),
-    }
-
-
-def checks_as_json(report: Report) -> list[dict[str, Any]]:
-    return [
-        {
-            "name": check.name,
-            "device": check.device,
-            "step_micro": check.step_micro,
-            "pairs": [value_as_json(value) for value in report.values if value.pair.check == check.name],
-        }
-        for check in report.listing.normal_checks
-        if check.name in report.devices_tried()
-    ]
-
-
-def device_as_json(report: Report, device: Device) -> dict[str, Any]:
-    return {**asdict(device), "scenarios": report.scenarios_of(device), "normal_checks": report.checks_of(device)}
-
-
-def listed_as_json(entry: Listed, **more: bool) -> dict[str, Any]:
-    return {**asdict(entry), "item": entry.item.name.lower(), **more}
-
-
-def known_as_json(known: KnownProblems | None) -> list[dict[str, Any]] | None:
-    if known is None:
-        return None
-    parts = ((known.found, True), (known.not_found, False))
-    return [listed_as_json(entry, found=found) for entries, found in parts for entry in entries]
-
-
-def as_json(report: Report) -> dict[str, Any]:
-    """Everything that the table shows, and the record of each run."""
-    devices = report.devices_tried()
-    scenarios = [
-        {
-            "name": result.scenario,
-            "device": devices[result.scenario],
-            "status": result.status.value,
-            "reason": result.reason,
-            "baseline": asdict(result.baseline) if result.baseline else None,
-            "pairs": [pair_as_json(judged) for judged in report.pairs(result.scenario)],
-        }
-        for result in report.results
-    ]
-    return {
-        "zephyr": report.listing.zephyr,
-        "board": report.listing.board,
-        "devices": [device_as_json(report, device) for device in report.devices],
-        "scenarios": scenarios,
-        "normal_checks": checks_as_json(report),
-        "exemptions": [listed_as_json(exemption, used=used) for exemption, used in report.exemptions_used().items()],
-        "known_problems": known_as_json(report.known_problems()),
-    }
