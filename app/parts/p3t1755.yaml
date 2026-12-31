@@ -10,6 +10,8 @@ registers:
 fields:
   os: {reg: conf, bit: 7, reads: 0, from: section 7.5.9}
   sd: {reg: conf, bit: 0, from: Table 19}
+  tlow_unused: {reg: tlow, bit: 0, bits: 4, reads: 0, from: Table 25}
+  thigh_unused: {reg: thigh, bit: 0, bits: 4, reads: 0, from: Table 23}
 channels:
   ambient_temp: {reg: temp, pos: 4, bits: 12, signed: true, lsb: 0.0625, from: Table 16 to 18}
 behavior:

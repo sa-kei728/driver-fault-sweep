@@ -97,6 +97,7 @@ REGISTER: Mapping[str, Kind] = {
 FIELD: Mapping[str, Kind] = {
     "reg": REFERENCE,
     "bit": Kind("a number from 0 to 15", whole(0, 15)),
+    "bits": Kind("a number from 1 to 16", whole(1, 16), required=False),
     "reads": Kind("0", whole(0, 0), required=False),
     ORIGIN: FROM,
 }
@@ -182,6 +183,12 @@ def check_registers(registers: Entry) -> Iterator[str]:
             yield f"registers.{name}.addr: the same as the one of {first}"
 
 
+def width(field: Entry) -> int:
+    """How many bits a field has."""
+    bits: int = field.get("bits", 1)
+    return bits
+
+
 def check_places(group: str, entries: Entry, registers: Entry) -> Iterator[str]:
     """That each field and each channel is in a register."""
     for name, entry in entries.items():
@@ -189,7 +196,7 @@ def check_places(group: str, entries: Entry, registers: Entry) -> Iterator[str]:
         if entry["reg"] not in registers:
             yield f"{place}.reg: there is no register {entry['reg']}"
             continue
-        end = entry["bit"] + 1 if "bit" in entry else entry["pos"] + entry["bits"]
+        end = entry["bit"] + width(entry) if "bit" in entry else entry["pos"] + entry["bits"]
         if end > 8 * registers[entry["reg"]]["bytes"]:
             yield f"{place}: past the end of the register {entry['reg']}"
 
@@ -210,10 +217,12 @@ def check_modes(definition: Entry) -> Iterator[str]:
     used = set()
     for place, condition in conditions(definition).items():
         (field,) = condition
-        if field in fields:
-            used.add(fields[field]["reg"])
-        else:
+        if field not in fields:
             yield f"{place}: there is no field {field}"
+            continue
+        used.add(fields[field]["reg"])
+        if width(fields[field]) > 1:
+            yield f"{place}: {field} has more than one bit"
     if len(used) > 1:
         yield f"behavior: the conditions are in more than one register: {', '.join(sorted(used))}"
     updated = {name: definition["behavior"][name]["update"] for name in BEHAVIORS}
@@ -264,9 +273,9 @@ def load(text: str) -> Any:
 
 
 def mask(entry: Entry) -> int:
-    """The one bit of a field."""
+    """The bits of a field."""
     bit: int = entry["bit"]
-    return 1 << bit
+    return ((1 << width(entry)) - 1) << bit
 
 
 def register_row(name: str, definition: Entry) -> str:

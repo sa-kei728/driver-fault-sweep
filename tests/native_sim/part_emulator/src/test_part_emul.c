@@ -15,6 +15,8 @@
 
 #define TEMPERATURE 0x00
 #define CONFIGURATION 0x01
+#define T_LOW 0x02
+#define T_HIGH 0x03
 #define ONE_SHOT BIT(7)
 #define SHUTDOWN BIT(0)
 
@@ -141,6 +143,21 @@ ZTEST(part_emul, test_the_bit_that_starts_reads_as_zero)
 	configure(ONE_SHOT | SHUTDOWN);
 	zassert_ok(i2c_reg_read_byte_dt(&bus, CONFIGURATION, &value));
 	zassert_equal(SHUTDOWN, value);
+}
+
+/* Covers: F08-11 */
+ZTEST(part_emul, test_the_low_bits_of_the_limits_read_as_zero)
+{
+	static const uint8_t limits[] = {T_LOW, T_HIGH};
+	static const uint8_t ones[] = {0xff, 0xff};
+	uint8_t bytes[2];
+
+	ARRAY_FOR_EACH(limits, i) {
+		zassert_ok(i2c_burst_write_dt(&bus, limits[i], ones, sizeof(ones)));
+		zassert_ok(i2c_burst_read_dt(&bus, limits[i], bytes, sizeof(bytes)));
+		zassert_equal(0xff, bytes[0]);
+		zassert_equal(0xf0, bytes[1]);
+	}
 }
 
 /* Covers: F08-9 */
