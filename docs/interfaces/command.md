@@ -37,7 +37,7 @@ With `--scenario` and `--fail`, the run without a fault is still done first, bec
 |---|---|
 | 0 | All pairs passed, apart from exempt failures. With `--known-problems`: exactly the problems of the list were found |
 | 1 | At least one pair failed without an exemption, and everything could be tested, except for scenarios that the driver itself kept from starting (`NOT TRIED`). With `--known-problems`: there was a new problem, or one of the list was not found |
-| 2 | Something could not be tested: a scenario was not ready although the normal checks of its device passed, the device of a normal check did not take the value, a transfer never came, there was no pair at all, the options were wrong, two programs did not belong together, an exemption or a known problem was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
+| 2 | Something could not be tested: a scenario was not ready although the normal checks of its device passed, the device of a normal check did not take the value, a transfer never came or did not fail, there was no pair at all, the options were wrong, two programs did not belong together, an exemption or a known problem was wrong, the devicetree could not be read, the program did not start, a tool or Zephyr is missing, the build failed (its output says why), or the JSON file could not be written. It is 2 also when a pair failed as well |
 
 ## Table
 
@@ -50,7 +50,7 @@ The first line names the devices that were tried, the board, the version of Zeph
 - `Failed in` names the builds in which the pair did not pass, `zero`, `pattern`, or both, and is `-` when it passed. When the two builds differ in another column, it shows both, such as `zero: -5, pattern: 0`.
 - A normal check has `none` and its value under `Failed transfer`, such as `none, value -10.5`, or its range, such as `none, 1 byte at the offset 63`.
 - A scenario without transfers has one line with `nothing to fail`. It is no pair, and does not count as passed.
-- A scenario that is wrong without a fault has one line with `NOT READY`. So does a value of a normal check that the device did not take. A pair whose transfer never came has `TEST ERROR`. None of these says anything about the driver.
+- A scenario that is wrong without a fault has one line with `NOT READY`. So does a value of a normal check that the device did not take. A pair whose transfer never came, or did not fail, has `TEST ERROR`. None of these says anything about the driver.
 - A scenario has one line with `NOT TRIED` when it is wrong without a fault, and the driver also fails a normal check of the same device. `Reason` names this check. Here the driver is why its transfers were not failed. The normal checks of such a device are always tried, also with a `--scenario` that leaves them out.
 - When a driver read the value of a measurement on request before its end, `Reason` has the time from the start of the conversion to the reading, and the time that the conversion needs. When no conversion had started, it says so.
 - The table of the parts has one line for each kind of part, also when it has several addresses. `4 of 5 passed` is 4 of the 5 pairs that were tried.
@@ -100,6 +100,7 @@ The file has the same form as [the exemptions](#exemptions), with the name `know
 - A known problem that was not found ends with 1, so that somebody removes it from the list. An exempt failure is not found.
 - A failed normal check is always a new problem. The list has no place for it.
 - A problem of a pair that was not tried is not compared.
+- An item that was not judged is a new problem when nothing of its pair failed in the same build, apart from exempt failures. The list has no place for it.
 - A problem that is there in only one of the two builds is the same problem, and is found. The `reason` can say which build it is.
 
 ## JSON File
@@ -162,7 +163,7 @@ Each build of a pair:
 | `verdict` | `passed`, `failed`, or `test error` | All items together. `passed` only when each item passed or was exempt |
 | `judgements` | object | `error_return`, `recovery`, `time`, and `remaining_value`, each with a `verdict` (`passed`, `failed`, `exempt`, or `not judged`) and a `reason`. Empty for a test error |
 | `value_is_right` | true, false, or `null` | Whether the value was right although the operation returned no error. `null` when it returned an error or did not come back |
-| `outcome` | `finished`, `killed`, `crashed`, or `not failed` | How the run ended. `not failed`: the transfer never came |
+| `outcome` | `finished`, `killed`, `crashed`, or `not failed` | How the run ended. `not failed`: the transfer never came, or did not fail |
 | `reason` | text | How the program ended, with its output. Empty when it finished |
 | `run` | run | What happened, as far as it came |
 

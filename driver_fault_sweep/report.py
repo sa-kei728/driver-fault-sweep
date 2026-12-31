@@ -95,6 +95,19 @@ class Report:
                         found.setdefault((*pair, item), {})[build] = judgement.reason
         return found
 
+    def not_judged_alone(self) -> dict[tuple[str, int, Item], dict[str, str]]:
+        """What was not judged in a build where nothing of the pair failed, such as after a crash that is exempt.
+
+        The list of the known problems names only failures, so it cannot have a reason for these.
+        """
+        failures = self.with_verdict(Verdict.FAILED)
+        explained = {(*key[:2], build) for key, reasons in failures.items() for build in reasons}
+        found = {
+            key: {build: reason for build, reason in reasons.items() if (*key[:2], build) not in explained}
+            for key, reasons in self.with_verdict(Verdict.NOT_JUDGED).items()
+        }
+        return {key: reasons for key, reasons in found.items() if reasons}
+
     def exemptions_used(self) -> dict[Listed, bool]:
         """Whether each exemption had a failure to exempt. Those of pairs that were not tried are left out."""
         tried, exempt = self.pairs(), self.with_verdict(Verdict.EXEMPT)
@@ -109,10 +122,10 @@ class Report:
             return None
         tried, failures = self.pairs(), self.with_verdict(Verdict.FAILED)
         known = {(one.scenario, one.number, one.item): one for one in self.known if (one.scenario, one.number) in tried}
+        not_listed = [(key, reasons) for key, reasons in failures.items() if key not in known]
         new = [
             f"{scenario}, k={number}, {item.value}, in {', '.join(reasons)}: {merged_lines(reasons)}"
-            for (scenario, number, item), reasons in failures.items()
-            if (scenario, number, item) not in known
+            for (scenario, number, item), reasons in (*not_listed, *self.not_judged_alone().items())
         ]
         # The list has no place for them, because an unmodified driver has to read right without a fault.
         for (check, _), builds in self.values().items():
@@ -130,12 +143,14 @@ class Report:
 def exit_code(report: Report) -> int:
     """What could not be tested counts more than what failed. Nothing to try at all is not a success either.
 
-    With a list of the known problems, a difference to it counts, and not a failure. A scenario that was not tried needs
-    nothing here, because the normal check that is the reason has failed.
+    With a list of the known problems, a difference to it counts, and not a failure. The driver is the reason when a
+    scenario was not tried, so this counts as a failure, which no list can have.
     """
     found = {*map(in_all, report.pairs().values()), *map(in_all, report.values().values())}
     if scenarios_with(report, Status.NOT_READY) or not found or found & {Overall.TEST_ERROR, Overall.NOT_READY}:
         return EXIT_NOT_TESTED
+    if scenarios_with(report, Status.NOT_TRIED):
+        return EXIT_FAILED
     if known := report.known_problems():
         return EXIT_FAILED if known.not_found or known.new else EXIT_PASSED
     return EXIT_FAILED if Overall.FAILED in found else EXIT_PASSED

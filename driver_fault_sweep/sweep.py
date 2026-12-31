@@ -5,6 +5,7 @@ docs/specs/F02-sweep.md describes the behavior. Nothing here says whether the dr
 
 from __future__ import annotations
 
+import errno
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
@@ -30,7 +31,7 @@ class Outcome(Enum):
     FINISHED = "finished"
     KILLED = "killed"
     CRASHED = "crashed"
-    # The run never came to the transfer, so it says nothing about the driver.
+    # The run never came to the transfer, or the transfer did not fail, so it says nothing about the driver.
     NOT_FAILED = "not failed"
     # The emulator did not take the value of a normal check, which says nothing about the driver either.
     NOT_SET = "not set"
@@ -69,6 +70,9 @@ class Result:
     reason: str = ""
 
 
+# What the program fails a transfer with, as docs/interfaces/program.md says.
+FAULT = -errno.EIO
+
 OUTCOMES = {Ending.KILLED: Outcome.KILLED, Ending.CRASHED: Outcome.CRASHED}
 
 
@@ -79,10 +83,19 @@ def try_pair(program: Path, scenario: str, number: int) -> Pair:
         pair = Pair(scenario, number, OUTCOMES[stop.ending], parse(stop.output), str(stop))
     else:
         pair = Pair(scenario, number, Outcome.FINISHED, done)
-    if any(transfer.number == number for transfer in pair.run.transfers):
+    if not (problem := why_not_failed(pair)):
         return pair
-    reason = f"The operation ended before transfer {number}. {pair.reason}".rstrip()
-    return Pair(scenario, number, Outcome.NOT_FAILED, pair.run, reason)
+    return Pair(scenario, number, Outcome.NOT_FAILED, pair.run, f"{problem}. {pair.reason}".rstrip())
+
+
+def why_not_failed(pair: Pair) -> str:
+    """Why the transfer did not fail as it had to, or nothing. A driver that had no fault to handle would look right."""
+    results = [transfer.result for transfer in pair.run.transfers if transfer.number == pair.number]
+    if not results:
+        return f"The operation ended before transfer {pair.number}"
+    if results != [FAULT]:
+        return f"Transfer {pair.number} had to fail with {FAULT}, but its result was {', '.join(map(str, results))}"
+    return ""
 
 
 def wrong_effect(after: Snapshot, value_micro: int | None, data: str) -> str:

@@ -28,7 +28,7 @@ It fulfils REQ-006 to REQ-013, REQ-044, and REQ-066 in `docs/requirements.md`.
   | `FINISHED` | The program came to its end. The operation may have returned an error |
   | `KILLED` | The program still ran after 5 seconds of real time, and was killed with SIGKILL. An endless loop stops the time of the simulation, so no limit inside the program would work |
   | `CRASHED` | The program ended too early, with a signal or an exit code. The reason names it |
-  | `NOT_FAILED` | The operation never came to the transfer. This is a mistake of the test and says nothing about the driver |
+  | `NOT_FAILED` | The operation never came to the transfer, or the record shows that the transfer did not fail with -EIO. This is a mistake of the test and says nothing about the driver |
 
 - After `KILLED` and `CRASHED`, the record has what was over by then, and the sweep goes on with the next pair.
 - All of this happens twice, with two builds of the program. They differ only in what a local variable has that the driver never set: 0 in `zero`, and bytes that are not 0 in `pattern`. A driver that goes on with such a variable after a failed read can look right in one of them by chance. A pair is still one pair, and passes only when it passes in both.
