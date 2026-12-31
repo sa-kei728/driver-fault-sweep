@@ -3,10 +3,12 @@
 import dataclasses
 import json
 import unittest
+from itertools import product
 from pathlib import Path
 
 from driver_fault_sweep.devices import Device
-from driver_fault_sweep.judgement import judge, judge_values
+from driver_fault_sweep.failure_lists import Listed
+from driver_fault_sweep.judgement import Item, Judged, JudgedValue, Judgement, Verdict, judge, judge_values
 from driver_fault_sweep.normal import ValuePair
 from driver_fault_sweep.program import (
     Checked,
@@ -125,6 +127,73 @@ class ExitCode(unittest.TestCase):
             other = dataclasses.replace(other, uninitialized="pattern")
             with self.subTest(name):
                 self.assertEqual(exit_code(in_both(passed, other)), expected)
+
+
+# What can come out of one build: the judgements of a pair, of a normal check, and the status of another scenario.
+# None is a pair whose transfer did not fail, a value that the device did not take, or no such check or scenario.
+JUDGEMENTS = (None, *product(Verdict, repeat=len(Item)))
+SAME_JUDGEMENTS = (None, *((verdict,) * len(Item) for verdict in Verdict))
+VALUES = (Verdict.PASSED, Verdict.FAILED, None)
+STATUSES = tuple(Status)
+Build = tuple["tuple[Verdict, ...] | None", "Verdict | None", Status]
+
+
+def built(name: str, build: Build) -> Trial:
+    verdicts, of_value, status = build
+    judgements = dict(zip(Item, (Judgement(verdict, "why") for verdict in verdicts or ())))
+    judged_value = JudgedValue(value(0), Judgement(of_value, "why") if of_value else None)
+    return Trial(name, (Result("two", status, None),), (Judged(PASSED, judgements),), (judged_value,))
+
+
+def expected_code(*builds: Build) -> int:
+    """The rule of docs/interfaces/command.md in other words than the tool has it."""
+    if any(verdicts is None or of_value is None or status is Status.NOT_READY for verdicts, of_value, status in builds):
+        return EXIT_NOT_TESTED
+    good = all(
+        {*(verdicts or ()), of_value} <= {Verdict.PASSED, Verdict.EXEMPT} and status is not Status.NOT_TRIED
+        for verdicts, of_value, status in builds
+    )
+    return EXIT_PASSED if good else EXIT_FAILED
+
+
+class AllCombinations(unittest.TestCase):
+    """Nothing that failed or was not tested may end with the code of a success."""
+
+    def check(self, *builds: Build, known: "tuple[Listed, ...] | None" = None, expected: int) -> None:
+        trials = tuple(built(name, build) for name, build in zip(("zero", "pattern"), builds))
+        found = exit_code(Report(LISTING, DEVICES, trials, known=known))
+        # No subTest for each: there are thousands of them, and this is much faster.
+        self.assertEqual(found, expected, f"{builds}, known: {known}")
+
+    # Covers: F04-3
+    def test_one_build(self) -> None:
+        for build in product(JUDGEMENTS, VALUES, STATUSES):
+            self.check(build, expected=expected_code(build))
+
+    # Covers: F04-3
+    def test_two_builds(self) -> None:
+        for builds in product(product(SAME_JUDGEMENTS, VALUES, STATUSES), repeat=2):
+            self.check(*builds, expected=expected_code(*builds))
+
+    # Covers: F06-4
+    def test_a_list_of_known_problems_allows_exactly_its_failures(self) -> None:
+        for verdicts, listed in product(product(Verdict, repeat=len(Item)), product((True, False), repeat=len(Item))):
+            known = tuple(Listed("one", 1, "", item, "why") for item, there in zip(Item, listed) if there)
+            failed = [verdict is Verdict.FAILED for verdict in verdicts]
+            # What was not judged belongs to a failure of the pair. Without one, nothing in the list explains it.
+            explained = any(failed) or Verdict.NOT_JUDGED not in verdicts
+            good = failed == list(listed) and explained
+            build = (verdicts, Verdict.PASSED, Status.SWEPT)
+            self.check(build, known=known, expected=EXIT_PASSED if good else EXIT_FAILED)
+
+    # Covers: F06-4
+    def test_a_list_of_known_problems_hides_nothing_else(self) -> None:
+        known = (Listed("one", 1, "", Item.TIME, "why"),)
+        listed = (Verdict.PASSED, Verdict.PASSED, Verdict.FAILED, Verdict.PASSED)
+        for verdicts, of_value, status in product((listed, None), VALUES, STATUSES):
+            # Without the listed failure, the rule is the same as without a list.
+            same = (verdicts and SAME_JUDGEMENTS[1], of_value, status)
+            self.check((verdicts, of_value, status), known=known, expected=expected_code(same))
 
 
 class Table(unittest.TestCase):

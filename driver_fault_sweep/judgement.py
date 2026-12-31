@@ -67,7 +67,7 @@ class Judgement:
 
 @dataclass(frozen=True)
 class Judged:
-    """A pair with its judgements. There are none if the transfer was never reached, a mistake of the test.
+    """A pair with its judgements. There are none if the transfer did not fail, a mistake of the test.
 
     The value is right or wrong only if the operation returned no error. It tells a driver that tried again from
     one that hid the error.

@@ -24,7 +24,7 @@ class Overall(Enum):
 
     PASSED = "passed"
     FAILED = "failed"
-    # The transfer never came, so the pair says nothing about the driver.
+    # The transfer never came, or did not fail, so the pair says nothing about the driver.
     TEST_ERROR = "test error"
     # The emulator did not take the value of a normal check, so this says nothing about the driver either.
     NOT_READY = "not ready"
