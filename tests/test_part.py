@@ -52,6 +52,7 @@ class CheckTest(unittest.TestCase):
             "registers.conf.access": "wo",
             "registers.conf.reset": "0x28",
             "fields.go.bit": 16,
+            "fields.go.bits": 0,
             "fields.go.reads": 1,
             "channels.heat.signed": 1,
             "channels.heat.lsb": 0.0000001,
@@ -68,6 +69,8 @@ class CheckTest(unittest.TestCase):
             "registers.conf.addr": (0, "registers.conf.addr"),
             "registers.conf.reset": (0x100, "registers.conf.reset"),
             "fields.go.bit": (8, "fields.go"),
+            "fields.go.bits": (2, "fields.go"),
+            "fields.off.bits": (2, "behavior.continuous.when"),
             "channels.heat.pos": (5, "channels.heat"),
             "channels.heat.reg": ("other", "channels.heat.reg"),
             "behavior.continuous.when": ({"on": 1}, "behavior.continuous.when"),
@@ -116,6 +119,10 @@ class TableTest(unittest.TestCase):
             ".conversion_us = 12000,",
         ):
             self.assertIn(line, text)
+
+    def test_bits_that_read_as_zero(self) -> None:
+        low = {"reg": "conf", "bit": 1, "bits": 4, "reads": 0, **ORIGIN}
+        self.assertIn(".reads_zero = 0x009e}", part.table(changed("fields.low", low), "part.yaml"))
 
     def test_the_range_of_a_channel(self) -> None:
         signed = part.constants(GOOD, "part.yaml")

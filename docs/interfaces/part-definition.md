@@ -15,7 +15,7 @@ Every item is required, unless the table says something else, and no other item 
 | `part` | text | The `compatible` of the devicetree, such as `nxp,p3t1755` |
 | `source` | text | The data sheet, with its revision |
 | `registers` | a list of names, at most 16 | The registers |
-| `fields` | a list of names | The single bits that have a meaning for the behavior |
+| `fields` | a list of names | The bits that have a meaning for the behavior, or that always read as 0 |
 | `channels` | a list of names | The values that the part measures |
 | `behavior` | `continuous` and `one_shot` | When the part measures |
 
@@ -34,9 +34,10 @@ Each entry of the last four has the item `from`: the place in the data sheet, su
 
 | Item | Value | Meaning |
 |---|---|---|
-| `reg` | the name of a register | Where the bit is |
-| `bit` | whole number | Which bit, counted from 0 at the lowest |
-| `reads` | 0, not required | The bit always reads as 0, whatever was written |
+| `reg` | the name of a register | Where the bits are |
+| `bit` | whole number | Which bit, counted from 0 at the lowest. With `bits`, the lowest of them |
+| `bits` | whole number, 1 to 16, not required | The count of bits. Without it, one |
+| `reads` | 0, not required | The bits always read as 0, whatever was written |
 
 ### `channels`
 
@@ -50,7 +51,7 @@ Each entry of the last four has the item `from`: the place in the data sheet, su
 
 ### `behavior`
 
-A condition is one bit and its value, such as `{sd: 1}`.
+A condition is one bit and its value, such as `{sd: 1}`. A field with more than one bit cannot be in it.
 
 | Item | In | Value | Meaning |
 |---|---|---|---|
@@ -83,7 +84,7 @@ registers.conf.from: missing. It has to be the place in the data sheet
 behavior.one_shot.after: unknown item
 ```
 
-These are mistakes: an item that is missing, unknown, or there twice, a value that does not fit the tables above, a name that is not defined, two registers with the same `addr`, and a bit outside its register.
+These are mistakes: an item that is missing, unknown, or there twice, a value that does not fit the tables above, a name that is not defined, two registers with the same `addr`, a bit outside its register, and a condition about more than one bit.
 
 ## What it cannot describe
 

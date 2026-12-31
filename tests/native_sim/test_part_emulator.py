@@ -16,7 +16,7 @@ from driver_fault_sweep.sweep import sweep
 DEFINITION = program.SOURCE / "parts" / "p3t1755.yaml"
 PASSED = re.compile(r"^ PASS - (test_\w+)", re.MULTILINE)
 # The handwritten tests of Zephyr, and the ones in part_emulator/src.
-HANDWRITTEN, OWN = 11, 14
+HANDWRITTEN, OWN = 11, 15
 
 
 class SameResultsTest(unittest.TestCase):
@@ -81,7 +81,7 @@ class DefinitionTest(unittest.TestCase):
         text = DEFINITION.read_text(encoding="utf-8")
         origin = re.compile(r"^  (\w+): (\{.*), from: [^}]*\}$", re.MULTILINE)
         found = list(origin.finditer(text))
-        self.assertEqual(9, len(found))
+        self.assertEqual(11, len(found))
         for match in found:
             with self.subTest(match[1]):
                 shorter = f"{text[: match.start()]}  {match[1]}: {match[2]}}}{text[match.end() :]}"
