@@ -130,7 +130,7 @@ class ExitCode(unittest.TestCase):
 
 
 # What can come out of one build: the judgements of a pair, of a normal check, and the status of another scenario.
-# None is a pair whose transfer did not fail, a value that the device did not take, or no such check or scenario.
+# None is a pair whose transfer did not fail, or a value that the device did not take.
 JUDGEMENTS = (None, *product(Verdict, repeat=len(Item)))
 SAME_JUDGEMENTS = (None, *((verdict,) * len(Item) for verdict in Verdict))
 VALUES = (Verdict.PASSED, Verdict.FAILED, None)
@@ -171,6 +171,12 @@ class AllCombinations(unittest.TestCase):
             self.check(build, expected=expected_code(build))
 
     # Covers: F04-3
+    def test_the_judgements_of_two_builds(self) -> None:
+        for builds in product(JUDGEMENTS, repeat=2):
+            both = [(verdicts, Verdict.PASSED, Status.SWEPT) for verdicts in builds]
+            self.check(*both, expected=expected_code(*both))
+
+    # Covers: F04-3
     def test_two_builds(self) -> None:
         for builds in product(product(SAME_JUDGEMENTS, VALUES, STATUSES), repeat=2):
             self.check(*builds, expected=expected_code(*builds))
@@ -185,6 +191,17 @@ class AllCombinations(unittest.TestCase):
             good = failed == list(listed) and explained
             build = (verdicts, Verdict.PASSED, Status.SWEPT)
             self.check(build, known=known, expected=EXIT_PASSED if good else EXIT_FAILED)
+
+    # Covers: F06-4
+    def test_a_known_problem_of_one_build_explains_nothing_in_the_other(self) -> None:
+        # Two of the items are enough here. The test above has all four.
+        some = [(*verdicts, Verdict.PASSED, Verdict.PASSED) for verdicts in product(Verdict, repeat=2)]
+        for zero, pattern, *listed in product(some, some, (True, False), (True, False)):
+            known = tuple(Listed("one", 1, "", item, "why") for item, there in zip(Item, listed) if there)
+            failed = [Verdict.FAILED in verdicts for verdicts in list(zip(zero, pattern))[:2]]
+            explained = all(Verdict.FAILED in one or Verdict.NOT_JUDGED not in one for one in (zero, pattern))
+            both = [(verdicts, Verdict.PASSED, Status.SWEPT) for verdicts in (zero, pattern)]
+            self.check(*both, known=known, expected=EXIT_PASSED if failed == listed and explained else EXIT_FAILED)
 
     # Covers: F06-4
     def test_a_list_of_known_problems_hides_nothing_else(self) -> None:
